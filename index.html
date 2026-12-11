@@ -1,0 +1,1591 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+</head>
+<body>
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"};</script>
+<title>KT 그레이드 달성률</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — 매일 올리는 실적 보고, 한눈에 읽혀야 함
+   IDEA 정책 하나 = 카드 하나: 큰 숫자(예상/목표) · 달성률 · 막대 · '더 필요한 건수'
+   PICTURE 카드마다 목표까지 차오르는 굵은 막대 (실개통 진하게, 예상 빗금)
+   COLOUR 흰 바탕, 먹색, 신호 초록 #00a862, 모자람은 빨강, 달성은 초록 배지
+   TYPE Space Grotesk(숫자) + Noto Sans KR
+   LAYOUT 위: 제목 · 버튼 / 얇은 파일 줄 / 카드 3열(720px 2열, 폰 1열) / 자세한 표는 카드 안에 접힘 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f5,#07130d);--card:light-dark(#ffffff,#0e1d16);--ink:light-dark(#0b0b10,#e9f3ee);--soft:light-dark(#5f666c,#9fb1a8);--line:light-dark(#e2e6e4,#21362b);--mist:light-dark(#e6f7ee,#11291e);--green:light-dark(#00a862,#2bd48a);--green2:light-dark(#007a46,#7be3b2);--red:light-dark(#d4372c,#ff7a6e);--amber:light-dark(#b86e00,#f0b44c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(16px,2.5vw,28px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:800}
+.sub{color:var(--soft);font-size:15px;margin-top:4px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--green)}
+button.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.files{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding:8px;border:1px dashed var(--line);border-radius:12px;background:var(--card)}
+.files.over{border-color:var(--green);background:var(--mist)}
+.files button{min-height:38px;font-size:14px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--bg);color:var(--soft);white-space:nowrap}
+.chip.ok{background:var(--mist);color:var(--green2);font-weight:500}
+.chip.ok::before{content:"✓ "}
+.msg{font-size:14px;margin-top:8px;min-height:1.4em;color:var(--soft)}
+.msg.err{color:var(--red)}
+#report{background:var(--bg);padding:2px}
+.lead{font-size:clamp(20px,2.4vw,26px);font-weight:800;letter-spacing:-.02em;line-height:1.3;margin:4px 0 16px}
+.lead b{color:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:10px}
+.card.wide{grid-column:span 3}
+.ct{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px}
+.ct h2{font-size:17px;margin:0;letter-spacing:-.01em}
+.ct .goal{font-size:14px;color:var(--soft)}
+.fig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fig .big{font-size:clamp(38px,4.4vw,48px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.fig .of{font-size:17px;color:var(--soft)}
+.badge{margin-left:auto;font-size:18px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--bg)}
+.badge.done{background:var(--green);color:#fff}
+.track{position:relative;height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;left:0;border-radius:7px}
+.track .o{background:var(--green)}
+.track .e{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--green) 60%,transparent) 0 5px,color-mix(in srgb,var(--green) 18%,transparent) 5px 10px)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0}
+.stats div{font-size:13px;color:var(--soft);line-height:1.3}
+.stats b{display:block;font-size:20px;color:var(--ink);font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:700}
+.stats small{font-size:12px}
+.up{color:var(--green2)}.down{color:var(--red)}
+.need{font-size:15px;padding:10px 12px;border-radius:10px;background:var(--bg);line-height:1.45}
+.need b{color:var(--red);font-size:18px}
+.need.ok b{color:var(--green2)}
+.note{font-size:13px;color:var(--soft);line-height:1.5}
+details.more summary{cursor:pointer;font-size:14px;color:var(--soft);min-height:28px;list-style:none}
+details.more summary::before{content:"▸ ";}
+details.more[open] summary::before{content:"▾ ";}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:4px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--soft);font-size:13px}
+tr.sum td{font-weight:700}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.meter .l{font-size:14px;font-weight:700;display:flex;justify-content:space-between;gap:6px}
+.meter .v{font-size:28px;font-weight:700;margin:2px 0 6px}
+.meter .g{font-size:13px;color:var(--soft);margin-top:6px}
+.pay{font-size:13px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--bg);color:var(--soft)}
+.pay{background:var(--stbg);color:var(--st)}
+.empty{padding:32px;border:1px dashed var(--line);border-radius:14px;color:var(--soft);text-align:center;background:var(--card)}
+.foot details{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.foot summary{cursor:pointer;font-weight:700;font-size:16px;min-height:32px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px 16px;margin-top:10px}
+.form label{font-size:13px;color:var(--soft);display:grid;gap:3px}
+.form input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
+.form fieldset{grid-column:1/-1;border:1px solid var(--line);border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px 12px;padding:10px 12px}
+.form legend{font-weight:700;font-size:14px;color:var(--ink);padding:0 4px}
+
+/* 신호등: 실개통 진도 ÷ 오늘까지 와야 할 진도 (영업일 기준) */
+:root{--good:light-dark(#0a9b52,#33d17a);--warn:light-dark(#e08a00,#ffb02e);--bad:light-dark(#e0352b,#ff6b5e);--goodbg:light-dark(#e3f6ea,#123322);--warnbg:light-dark(#fff1d6,#3a2a0c);--badbg:light-dark(#fde4e1,#3d1512)}
+.card{--st:var(--green);--stbg:var(--mist)}
+.card.st-good{--st:var(--good);--stbg:var(--goodbg)}.card.st-warn{--st:var(--warn);--stbg:var(--warnbg)}.card.st-bad{--st:var(--bad);--stbg:var(--badbg)}
+.badge{display:flex;align-items:center;gap:6px;background:var(--stbg);color:var(--st)}
+.badge em{font-style:normal;font-size:13px;font-weight:700;font-family:"Noto Sans KR",sans-serif}
+.track{height:22px;border-radius:6px;overflow:visible;background:color-mix(in srgb,var(--line) 70%,var(--bg))}
+.track i{border-radius:6px}
+.track .o{background:var(--st)}
+.track .e{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--st) 65%,transparent) 0 6px,color-mix(in srgb,var(--st) 25%,transparent) 6px 12px)}
+.track .pace{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--ink);border-radius:2px}
+.track .pace span{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--soft);white-space:nowrap}
+.card.has-pace .track{margin-top:16px}
+.need b{color:var(--st)}
+.lead b{color:var(--bad)}
+/* 테마 */
+:root[data-skin=bold]{--bg:#eef1f6;--card:#ffffff;--ink:#0e1726;--soft:#4b5565;--line:#d5dbe5;--mist:#e8eefc;--green:#1f5fff;--green2:#1546c9;color-scheme:light}
+:root[data-skin=bold] .hdr{background:#0e1726;color:#fff}
+:root[data-skin=bold] .hdr .sub,:root[data-skin=bold] .hdr .msg{color:#b9c3d3}
+:root[data-skin=bold] .hdr .files{background:#1b2638;border-color:#33425a}
+:root[data-skin=bold] .hdr .files button{background:#fff;color:#0e1726}
+:root[data-skin=bold] .hdr .chip{background:#26344b;color:#b9c3d3}
+:root[data-skin=bold] .hdr .chip.ok{background:#1f5fff;color:#fff}
+:root[data-skin=bold] .hdr + .band{padding-top:20px!important}
+:root[data-skin=bold] .card{border:0;box-shadow:0 1px 3px rgba(14,23,38,.12);border-top:5px solid var(--st)}
+.real{margin-bottom:16px}
+.real3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.real3>div{border-left:4px solid var(--green);padding-left:14px}
+.real3>div:last-child{border-left-color:#0a9b52}
+.rl{font-size:15px;font-weight:700}.rl small{font-weight:400;color:var(--soft);font-size:13px}
+.rv{font-size:clamp(40px,4.6vw,54px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.rv span{font-size:18px;color:var(--soft);margin-left:3px}.rv em{font-style:normal;font-size:16px}
+.rs{font-size:14px;color:var(--soft)}.rs b{color:var(--ink)}
+@media(max-width:640px){.real3{grid-template-columns:minmax(0,1fr)}}
+.vsl{font-size:15px}.vsl b{font-size:19px}
+.lcw svg{width:100%;height:auto;display:block}
+.lc .lt{font-size:11px;fill:var(--soft)}
+.lcl{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--soft)}
+.lcl span::before{content:"";display:inline-block;width:14px;height:0;margin-right:4px;vertical-align:middle;border-top:3px solid var(--st)}
+.lcl .k2::before{border-top:2px dashed var(--soft)}.lcl .k3::before{width:10px;height:10px;border:1px dashed var(--st);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--st) 45%,transparent) 0 2px,transparent 2px 4px)}
+.lc .lb{font:700 15px "Space Grotesk","Noto Sans KR",sans-serif}
+.card.inet{grid-column:span 2}
+.inet2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.itb td:first-child{white-space:nowrap}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.lcl .kw::before{border-top:8px solid #1f5fff;opacity:.8}.lcl .ko::before{border-top:8px solid #e0701a;opacity:.8}
+.lc .lb2{font:700 13px "Noto Sans KR",sans-serif}
+@media(max-width:980px){.card.inet{grid-column:span 2}}
+@media(max-width:640px){.card.inet{grid-column:auto}.inet2{grid-template-columns:minmax(0,1fr)}}
+.card.w2{grid-column:span 2}
+.tokbtn{min-height:30px;font-size:13px;padding:0 10px;margin-left:8px;border-radius:999px}
+.tokform{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;display:grid;gap:6px;background:var(--bg)}
+.tokrow{display:flex;gap:8px;flex-wrap:wrap}.tokrow .hin{flex:1;min-width:200px}
+.store{font-size:13px;margin:2px 0 8px;padding:6px 10px;border-radius:8px;display:inline-block}
+.store.ok{background:var(--goodbg);color:var(--good)}.store.wait{background:var(--bg);color:var(--soft)}.store.none,.store.error{background:var(--badbg);color:var(--bad);font-weight:700}
+.hin{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.hin.wide{width:100%}
+.htb th:nth-child(2){text-align:left}
+.htb .hn{text-align:left;max-width:16em;overflow:hidden;text-overflow:ellipsis}.htb tr.edit td{background:var(--mist)}
+.hist{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px 16px;margin-bottom:4px}
+.hist summary{cursor:pointer;font-weight:700;font-size:16px;min-height:32px}
+.htb td,.htb th{text-align:right}.htb td:first-child,.htb th:first-child{text-align:left}
+.htb tr.on td{background:var(--mist)}
+.hb{white-space:nowrap}.hb button{min-height:32px;font-size:13px;padding:0 10px;margin-left:4px}.hb .del{color:var(--bad)}
+.viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#0e1726;color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:15px}
+.viewbar button{min-height:36px;font-size:14px}
+.polbtn{min-height:34px;font-size:14px;padding:0 12px;border-radius:999px;border:1.5px solid var(--green);color:var(--green2);background:var(--card);font-weight:700}
+.polbtn:hover{background:var(--mist)}
+.polbox[hidden]{display:none}
+.polbox{position:fixed;inset:0;z-index:60;background:rgba(10,15,25,.6);display:grid;place-items:center;padding:16px;overflow:auto}
+.polpanel{position:relative;background:#fff;color:#0e1726;border-radius:16px;max-width:820px;width:100%;padding:24px clamp(16px,3vw,28px);box-shadow:0 10px 40px rgba(0,0,0,.3);max-height:calc(100vh - 32px);overflow:auto}
+.polpanel h2{font-size:22px;margin:0 70px 6px 0}.polpanel h3{font-size:15px;margin:18px 0 6px;color:#4b5565}
+.polx{position:absolute;top:16px;right:16px;min-height:36px;font-size:14px}
+table.pol{border-collapse:collapse;width:100%;font-size:14px}
+table.pol th,table.pol td{border:1px solid #d5dbe5;padding:8px;text-align:center;white-space:nowrap}
+table.pol thead th{background:#0e1726;color:#fff;font-weight:700}
+table.pol tbody th{background:#eef1f6;font-weight:700}
+table.pol td b{display:block;font-size:15px}table.pol td span{display:block;color:#4b5565;font-size:13px}
+table.pol td em,table.pol tr em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#0a9b52}
+table.pol .now,table.pol tr.now td{background:#0a9b52;color:#fff}table.pol .now span,table.pol .now em,table.pol tr.now em{color:#fff}
+table.pol .next,table.pol tr.next td{outline:2px dashed #e0352b;outline-offset:-3px}table.pol .next em,table.pol tr.next em{color:#e0352b}
+table.pol .empty{background:#f7f8fa}
+.polnote{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.7;color:#333}
+ @media(max-width:600px){.polpanel{padding:18px 12px}.polpanel h2{font-size:19px}table.pol th,table.pol td{white-space:normal;padding:6px 3px;font-size:12px;word-break:keep-all}table.pol td b{font-size:13px}table.pol td span{font-size:11px}}
+.polnow{margin-top:14px;background:#e3f6ea;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.6}.polnow .r{color:#e0352b}
+.mshare{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--soft)}.mshare b{font-size:22px;color:var(--ink)}.mshare em{font-style:normal;font-weight:700;color:var(--st);margin-left:auto}
+.pc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.pl,.pr{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ptier{display:grid;grid-template-columns:auto auto 1fr;align-items:end;gap:14px}
+.ptier>div:not(.arrow){display:grid}
+.ptier .lbl{font-size:14px;color:var(--soft)}
+.ptier b{font-size:clamp(32px,3.6vw,42px);font-weight:700;line-height:1.05;white-space:nowrap}
+.ptier .ppay{color:var(--st)}.ptier .ppay small{font-size:20px;margin-left:2px}.ptier .arrow{font-size:24px;color:var(--soft);padding-bottom:6px}
+.psub{font-size:14px;color:var(--soft);margin-top:-6px}.psub b{color:var(--ink)}
+.pstep{background:var(--bg);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.pst-h{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}.pst-h b{color:var(--ink)}
+.pgap{font-size:16px}.pgap b{font-size:22px;color:var(--bad)}
+.pneed{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.pneed>div:not(.or){border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:grid}
+.pneed span{font-size:13px;color:var(--soft)}.pneed b{font-size:30px;font-weight:700;line-height:1.1}.pneed small{font-size:15px;color:var(--soft);margin-left:2px}
+.pneed .or{font-size:13px;color:var(--soft)}
+.ptb{font-size:15px}.ptb td,.ptb th{padding:9px 6px}.ptb tr.sum td{border-top:1.5px solid var(--ink)}
+.psplit>div{height:12px;border-radius:6px;background:#e0701a;overflow:hidden;position:relative}
+.psplit>div i{position:absolute;left:0;top:0;bottom:0;width:var(--w);background:#1f5fff}
+.psplit p{display:flex;justify-content:space-between;font-size:13px;margin-top:4px;font-weight:700}.psplit .k1{color:#1f5fff}.psplit .k2{color:#e0701a}
+@media(max-width:980px){.card.w2{grid-column:span 2}}
+@media(max-width:640px){.card.w2{grid-column:auto}.pc2{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:981px){.card.s3{grid-column:span 2}.card.s3b{grid-column:span 3}}
+@media(max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card.wide,.card.s2{grid-column:span 2}}
+@media(max-width:640px){.cards{grid-template-columns:minmax(0,1fr)}.card.wide,.card.s2{grid-column:auto}.meters{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band hdr"><div class="wrap">
+  <div class="head">
+    <div>
+      <h1>KT 그레이드 달성률</h1>
+      <p class="sub" id="period">고객목록 엑셀 4개를 넣으면 보고서가 바로 만들어져요.</p>
+    </div>
+    <div class="btns">
+      <button class="main" id="saveBtn" disabled>오늘 보고 저장</button>
+      <button id="imgBtn" disabled>이미지로 저장</button>
+      <button id="copyBtn" disabled>보고 문구 복사</button>
+    </div>
+  </div>
+  <div class="files" id="drop" title="엑셀을 여기에 끌어 놓아도 돼요">
+    <button id="pick">엑셀 넣기</button>
+    <span class="chip" id="s-wired-open">유선 개통</span>
+    <span class="chip" id="s-wired-recv">유선 접수</span>
+    <span class="chip" id="s-wireless-open">무선 개통</span>
+    <span class="chip" id="s-wireless-recv">무선 접수</span>
+  </div>
+  <input type="file" id="file" accept=".xlsx" multiple hidden>
+  <div class="msg" id="msg" role="status">여러 개를 한 번에 넣어도 알아서 나눠요. 고객 정보는 이 화면 안에서만 읽어요.</div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <details id="histBox" class="hist" open>
+    <summary>날짜별 보고 기록 <span class="note" id="histCount"></span></summary>
+    <p class="store wait" id="storeNote">저장 공간에 연결하는 중…</p>
+    <div class="scroll" id="hist"></div>
+  </details>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap" id="report">
+  <div class="empty" id="empty">아직 넣은 파일이 없어요. [엑셀 넣기]로 유선 개통 · 유선 접수 · 무선 개통 · 무선 접수 4개를 넣어 주세요.</div>
+  <div id="out" hidden></div>
+</div></div>
+
+<div class="band foot" style="padding-top:0"><div class="wrap">
+  <details id="setBox">
+    <summary>설정 — 목표 · 개통율 · 지난달 건수</summary>
+    <p class="note" id="setNote">바꾸면 바로 다시 계산돼요. [설정 저장]을 눌러야 다음에도 남아요.</p>
+    <form class="form" id="setForm"></form>
+    <div class="btns" style="margin-top:10px"><button id="setSave">설정 저장</button><button id="setReset">기본값으로</button></div>
+  </details>
+</div></div>
+
+<script id="calc">'use strict';
+// KT 그레이드 달성률 계산 (브라우저 · Node 공용, 외부 의존성 없음). 화면은 grade/page.html, 점검은 test/grade-calc.js
+//
+// 사용자가 내려받는 '고객목록' 엑셀(1줄 = 1건) 네 가지를 읽어요. 어느 파일인지는 내용으로 알아내요.
+// - 유선 개통: 상품명 KT_… · 모두 개통완료(또는 해지) · 개통일이 이번 달      → 인터넷 · TV 개통
+// - 유선 접수: 상품명 KT_… · 접수일이 한 달 안(접수완료 · 취소 등 섞임)      → 가설(접수완료) · TV 모든G · 동절기
+// - 무선 개통: 상품명 모바일_KT · 모두 개통완료                              → M/U 개통
+// - 무선 접수: 상품명 모바일_KT · 상태 섞임                                  → M/U 개통대기
+// 숫자 맞춰 본 것(2026-12-03 보고 엑셀 '26년12월' 시트): 온라인 개통 67 · 가설 34, 도매 개통 208,
+// TV 기본 189 · 추단 24, M/U 개통 98, 12월 모든G 대기 69, 동절기 1G 47 · 모든G 109 (몇 건 차이는 내려받은 시각 차이)
+// 고객 정보는 계산에만 쓰고 건수만 남겨요 (저장 · 전송하지 않음).
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.GradeCalc = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+
+  // ───── 기본 설정 (화면에서 바꿀 수 있어요) ─────
+  const DEFAULTS = {
+    internetTarget: 1400,      // KT 인터넷 목표 (온라인 + 도매)
+    onlineTarget: 500,         // 온라인 목표
+    wholeTarget: null,         // 도매 목표 (비우면 인터넷 목표 − 온라인 목표)
+    pointTarget: 4000,         // 매출UP 정책 Point 목표
+    muTarget: 700,             // M/U 목표 구간 (건)
+    workdaysLeft: null,        // 남은 영업일수 (비우면 기준일 다음 날 ~ 말일 평일 수)
+    rates: { internet: 0.75, tv: 0.75, mu: 0.5, upsell: 0.5 },   // 가설 · 대기 → 개통 예상 비율
+    point: { tvMain: 2, tvExtra: 1, mu: 2, step: 500, max: 12000 },
+    allg: {                   // TV 모든G UP Point 정책
+      pts: { main: 1, extra: 0.5, upMain: 0.5, upExtra: 0.2 },
+      tiers: [[0, 2], [100, 3], [200, 4], [300, 5]],   // [Point 이상, 1Point당 만원]
+    },
+    mu: { min: 100, step: 50, base: 1000, inc: 500, max: 2500,          // 건 · 만원
+      weights: [[20, 105], [25, 108], [30, 110], [35, 113], [40, 115]] }, // [M/U 비중 % 이상, 지급금액 %]
+    // 유선은 이 상부점만 셈 (사용자 확인 2026-12-11: 도매 · 온라인 두 개만, 취소 제외)
+    uppers: ['1.유KT-우리(도매)(동판O)', '1.유KT-우리(온라인)(월☆통15)'],
+    winter: { months: ['2026-11', '2026-12'],
+      internet: [2200, 2100], g1: [0.18, 0.145], tv: [1750, 1650], allg: [0.55, 0.52] },
+  };
+
+  function merge(base, over) {
+    if (Array.isArray(base)) return Array.isArray(over) ? over.slice() : base.slice();
+    if (base && typeof base === 'object') {
+      const out = {};
+      for (const k of Object.keys(base)) out[k] = merge(base[k], over ? over[k] : undefined);
+      return out;
+    }
+    return over === undefined || over === '' ? base : over;
+  }
+  const settingsOf = (s) => merge(DEFAULTS, s || {});
+
+  // ───── 날짜 · 셀 ─────
+  const pad = (n) => String(n).padStart(2, '0');
+  function dateStr(v) {
+    if (v == null || v === '') return '';
+    if (v instanceof Date) return v.getUTCFullYear() + '-' + pad(v.getUTCMonth() + 1) + '-' + pad(v.getUTCDate());
+    if (typeof v === 'number' && v > 20000 && v < 80000) return dateStr(new Date(Math.round((v - 25569) * 864e5)));
+    const m = String(v).match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : '';
+  }
+  const monthOf = (d) => (d ? d.slice(0, 7) : '');
+  const monthLabel = (k) => Number(k.slice(5, 7)) + '월';
+  function addMonths(k, n) { const i = Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1 + n; return Math.floor(i / 12) + '-' + pad(i % 12 + 1); }
+  function cell(v) {
+    if (v && typeof v === 'object' && !(v instanceof Date)) {
+      if ('result' in v) return cell(v.result);
+      if (Array.isArray(v.richText)) return v.richText.map((r) => r.text).join('');
+      if ('text' in v) return cell(v.text);
+      return '';
+    }
+    return v;
+  }
+  // 남은 영업일 (기준일 다음 날 ~ 그달 말일, 월~금, 양력 공휴일 뺌 — 설 · 추석 · 대체공휴일은 화면에서 직접 고쳐요)
+  const HOLIDAYS = ['01-01', '03-01', '05-05', '06-06', '08-15', '10-03', '10-09', '12-25'];
+  function workdaysAfter(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let n = 0;
+    for (let i = d + 1; i <= last; i++) { const w = new Date(Date.UTC(y, m - 1, i)).getUTCDay(); if (w > 0 && w < 6 && !HOLIDAYS.includes(pad(m) + '-' + pad(i))) n++; }
+    return n;
+  }
+  // 그달 전체 영업일
+  const workdaysIn = (month) => workdaysAfter(month + '-01') + isWorkday(month + '-01');
+  function isWorkday(day) {
+    const [y, m, d] = day.split('-').map(Number); const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return w > 0 && w < 6 && !HOLIDAYS.includes(pad(m) + '-' + pad(d)) ? 1 : 0;
+  }
+  const floor = (x) => Math.floor(x + 1e-9);
+
+  // ───── 엑셀 줄 → 건 ─────
+  const NEED = ['상품명', '상품옵션', '개통상태', '개통일', '접수일', '상부점'];
+  // header: 첫 줄 값 배열, rows: 나머지 줄(값 배열). 필요한 칸만 남겨요 (이름 · 연락처 등은 버림)
+  function toRecords(header, rows) {
+    const h = header.map((x) => String(cell(x) ?? '').trim());
+    const col = {};
+    for (const k of NEED.concat(['셋트유형', '가입.번호'])) col[k] = h.indexOf(k);
+    const missing = NEED.filter((k) => col[k] < 0);
+    if (missing.length) throw new Error('고객목록 엑셀이 아니에요 (없는 칸: ' + missing.join(', ') + ')');
+    const out = [];
+    for (const r of rows) {
+      if (!r) continue;
+      const g = (k) => (col[k] < 0 ? '' : String(cell(r[col[k]]) ?? '').trim());
+      const product = g('상품명');
+      if (!product) continue;
+      // 가입번호는 '있는지'만 남겨요 (번호 자체는 버림). 칸이 없는 파일이면 null
+      const gaBun = col['가입.번호'] < 0 ? null : g('가입.번호') !== '';
+      out.push({ product, option: g('상품옵션'), status: g('개통상태'), set: g('셋트유형'), upper: g('상부점'), gaBun,
+        open: dateStr(cell(r[col['개통일']])), recv: dateStr(cell(r[col['접수일']])) });
+    }
+    return out;
+  }
+
+  // 어느 파일인지 알아내기
+  function mostMonth(list) {
+    const c = {};
+    for (const d of list) if (d) c[monthOf(d)] = (c[monthOf(d)] || 0) + 1;
+    return Object.keys(c).sort((a, b) => c[b] - c[a] || (a < b ? 1 : -1))[0] || '';
+  }
+  function classify(recs) {
+    if (!recs.length) throw new Error('건이 하나도 없어요');
+    const wireless = recs.filter((r) => r.product.startsWith('모바일')).length > recs.length / 2;
+    const opened = recs.every((r) => /개통완료|해지/.test(r.status) && r.open);
+    const basis = opened ? 'open' : 'recv';
+    const dates = recs.map((r) => (basis === 'open' ? r.open : r.recv)).filter(Boolean).sort();
+    return { kind: wireless ? 'wireless' : 'wired', basis, month: mostMonth(dates),
+      from: dates[0] || '', to: dates[dates.length - 1] || '', count: recs.length };
+  }
+  const KIND_LABEL = { 'wired-open': '유선 개통', 'wired-recv': '유선 접수', 'wireless-open': '무선 개통', 'wireless-recv': '무선 접수' };
+
+  // ───── 건 고르기 ─────
+  const isInternet = (r) => r.product === 'KT_인터넷';
+  const isHybridInternet = (r) => r.product === 'KT_인터넷(약정갱신)';
+  const isTv = (r) => r.product === 'KT_TV';
+  const isTvUpsell = (r) => /TV|티_/.test(r.product) && /업셀링/.test(r.product);   // KT_티_업셀링/전환
+  const isExtra = (r) => /추단/.test(r.option);
+  const isAllG = (r) => /모든G/.test(r.option);
+  const is1G = (r) => /1G/.test(r.option) && !/→/.test(r.option);
+  const ours = (r) => /우리/.test(r.upper);
+  const channel = (r) => (/\(온라인\)/.test(r.upper) ? 'online' : /\(도매\)/.test(r.upper) ? 'whole' : 'etc');
+  const done = (r) => r.status === '개통완료';
+  const waiting = (r) => r.status === '접수완료';
+  const dead = (r) => /취소|해지|반품완료/.test(r.status);
+  const isClaim = (r) => /민원|추가지급|정산/.test(r.option + r.product);
+  const count = (list, f) => list.reduce((n, r) => n + (f(r) ? 1 : 0), 0);
+
+  // ───── 계산 ─────
+  // files: [{ name, recs }] (recs = toRecords 결과), saved: { 'YYYY-MM': 저장해 둔 월별 건수 } (파일이 없는 달에 씀)
+  function compute(files, settingsIn, opts = {}) {
+    const S = settingsOf(settingsIn);
+    const info = files.map((f) => Object.assign({ name: f.name }, classify(f.recs), { recs: f.recs }));
+    const pick = (key, month) => info.filter((f) => f.kind + '-' + f.basis === key && (!month || f.month === month));
+    const months = info.map((f) => f.month).filter(Boolean).sort();
+    const M = opts.month || (pick('wired-open')[0] || {}).month || months[months.length - 1] || '';
+    const all = (key, month) => [].concat(...pick(key, month).map((f) => f.recs));
+
+    // 기준일: 이번 달 파일 중 가장 늦은 날
+    const asOf = info.filter((f) => f.month === M).map((f) => f.to).sort().pop() || (M ? M + '-01' : '');
+    const monthDays = M ? workdaysIn(M) : 0;
+    const workdays = S.workdaysLeft === null || S.workdaysLeft === undefined || S.workdaysLeft === '' ? (asOf ? workdaysAfter(asOf) : 0) : Number(S.workdaysLeft);
+
+    // 유선: 개통은 개통 파일(없으면 접수 파일 중 이번 달 개통일), 가설은 이번 달 접수 파일
+    const oursW = (r) => S.uppers.includes(r.upper);
+    const wired = (key, month) => all(key, month).filter(oursW);
+    let wOpen = wired('wired-open', M);
+    const wRecv = wired('wired-recv', M);
+    if (!pick('wired-open', M).length) wOpen = [].concat(...pick('wired-recv').map((f) => f.recs)).filter((r) => oursW(r) && done(r) && monthOf(r.open) === M);
+    let mOpen = all('wireless-open', M);
+    const mRecvAll = all('wireless-recv');
+    if (!pick('wireless-open', M).length) mOpen = mRecvAll.filter((r) => done(r) && monthOf(r.open) === M);
+
+    const have = { wiredOpen: wOpen.length > 0, wiredRecv: wRecv.length > 0, wirelessOpen: mOpen.length > 0, wirelessRecv: mRecvAll.length > 0 };
+    const R = S.rates;
+
+    // 가설(아직 실개통에 안 잡힌 건) = 접수완료 + 해지(철회)중 + 개통 파일 마지막 날 뒤에 개통된 건
+    // 가설 파일을 개통 파일보다 늦게 받으면 그사이 개통된 건이 '개통완료'로 바뀌어 어디에도 안 잡히던 문제 (사용자 확인 2026-12-11:
+    // 12/10 개통 파일 + 12/11 가설 파일 → 온라인 접수완료 57 + 12/11 개통 16 = 73, 도매 184 + 46 + 철회중 1 = 231)
+    const cutW = (pick('wired-open', M)[0] || {}).to || asOf;
+    const waitW = (r) => waiting(r) || r.status === '해지(철회)중' || (done(r) && r.open > cutW);
+
+    // 1) 인터넷 목표
+    const inet = {};
+    for (const ch of ['online', 'whole']) {
+      const open = count(wOpen, (r) => isInternet(r) && done(r) && channel(r) === ch);
+      const wait = count(wRecv, (r) => isInternet(r) && waitW(r) && channel(r) === ch);
+      inet[ch] = { open, wait, expect: floor(wait * R.internet), total: open + floor(wait * R.internet) };
+    }
+    const inetTotal = inet.online.total + inet.whole.total;
+    const inetNeed = Math.max(0, S.internetTarget - inetTotal);
+    const hybrid = { open: count(wOpen, (r) => isHybridInternet(r) && done(r)), wait: count(wRecv, (r) => isHybridInternet(r) && waitW(r)) };
+    hybrid.expect = floor(hybrid.wait * R.upsell); hybrid.total = hybrid.open + hybrid.expect;
+    const onlineNeed = Math.max(0, S.onlineTarget - inet.online.total);
+    const wholeTarget = S.wholeTarget === null || S.wholeTarget === undefined || S.wholeTarget === '' ? Math.max(0, S.internetTarget - S.onlineTarget) : Number(S.wholeTarget);
+    const wholeNeed = Math.max(0, wholeTarget - inet.whole.total);
+    const internet = {
+      ...inet, total: inetTotal, target: S.internetTarget, need: inetNeed,
+      needOpen: R.internet ? Math.floor(inetNeed / R.internet) : inetNeed,
+      perDay: workdays ? Math.floor(inetNeed / workdays) : inetNeed,
+      online: Object.assign(inet.online, { target: S.onlineTarget, need: onlineNeed, perDay: workdays ? Math.floor(onlineNeed / workdays) : onlineNeed }),
+      whole: Object.assign(inet.whole, { target: wholeTarget, need: wholeNeed, perDay: workdays ? Math.floor(wholeNeed / workdays) : wholeNeed }),
+      hybrid, rate: R.internet,
+    };
+
+    // 개통 현황 (온라인 · 도매별 인터넷 · 메인TV · 추가단말 · 번들율)
+    const board = (list, f) => {
+      const o = {};
+      for (const ch of ['online', 'whole']) {
+        const inn = count(list, (r) => isInternet(r) && f(r) && channel(r) === ch);
+        const main = count(list, (r) => isTv(r) && !isExtra(r) && f(r) && channel(r) === ch);
+        const extra = count(list, (r) => isTv(r) && isExtra(r) && f(r) && channel(r) === ch);
+        const allG = count(list, (r) => isTv(r) && isAllG(r) && f(r) && channel(r) === ch);
+        o[ch] = { internet: inn, main, extra, tv: main + extra, allg: allG, allgRate: main + extra ? allG / (main + extra) : 0, bundle: inn ? main / inn : 0 };
+      }
+      const t = {}; for (const k of ['internet', 'main', 'extra', 'tv', 'allg']) t[k] = o.online[k] + o.whole[k];
+      t.allgRate = t.tv ? t.allg / t.tv : 0;
+      t.bundle = t.internet ? t.main / t.internet : 0; o.total = t;
+      return o;
+    };
+    const status = { open: board(wOpen, done), wait: board(wRecv, waitW) };
+
+    // 2) M/U
+    const muOpen = count(mOpen, (r) => done(r) && ours(r) && !isClaim(r));
+    // 대기 = 유심가설 파일에서 개통완료 · 취소완료 · 반품완료를 뺀 나머지 전부 (사용자 확인 2026-12-11: 302건 — 상부점 · 해지 구분 없이)
+    const muWait = count(mRecvAll, (r) => !/개통완료|취소|반품완료/.test(r.status) && !isClaim(r));
+    const muExpect = floor(muWait * R.mu);
+    const muTotal = muOpen + muExpect;
+    const muShare = inetTotal ? muTotal / inetTotal : 0;
+    const muNeed = Math.max(0, S.muTarget - muTotal);
+    const muPay = (n) => (n < S.mu.min ? 0 : S.mu.base + Math.floor((Math.min(n, S.mu.max) - S.mu.min) / S.mu.step) * S.mu.inc);
+    let weight = 100;
+    for (const [p, w] of S.mu.weights) if (muShare * 100 >= p) weight = w;
+    const mu = { open: muOpen, wait: muWait, expect: muExpect, total: muTotal, rate: R.mu, target: S.muTarget, need: muNeed,
+      needWait: R.mu ? Math.floor(muNeed / R.mu) : muNeed, perDay: workdays ? Math.floor((R.mu ? muNeed / R.mu : muNeed) / workdays) : 0,
+      share: muShare, weight, pay: muPay(muTotal), payWeighted: Math.round(muPay(muTotal) * weight / 100), payTarget: muPay(S.muTarget),
+      nextStep: muTotal < S.mu.min ? S.mu.min : (muTotal >= S.mu.max ? null : S.mu.min + (Math.floor((muTotal - S.mu.min) / S.mu.step) + 1) * S.mu.step) };
+    // M/U 그레이드 구간 (사용자 정책표 2026-12-11): 100건부터 1,000만원, 50건마다 500만원씩, 2,500건 이상 25,000만원 (VAT 포함)
+    // 가중치 = 인터넷 대비 M/U 비중 20% 105% · 25% 108% · 30% 110% · 35% 113% · 40% 115%
+    const muLadder = (n, inetN) => {
+      const M2 = S.mu, tier = n < M2.min ? 0 : Math.min(M2.max, M2.min + Math.floor((n - M2.min) / M2.step) * M2.step);
+      const next = n >= M2.max ? null : (n < M2.min ? M2.min : tier + M2.step);
+      const share = inetN ? n / inetN : 0;
+      let w = 100; for (const [pp, ww] of M2.weights) if (share * 100 >= pp) w = ww;
+      const nw = M2.weights.find(([pp]) => share * 100 < pp) || null;   // 다음 가중치
+      return { n, tier, pay: muPay(n), next, nextPay: next === null ? null : muPay(next), gap: next === null ? 0 : next - n,
+        share, weight: w, payW: Math.round(muPay(n) * w / 100),
+        nextWeight: nw ? { pct: nw[0], weight: nw[1], need: Math.max(1, Math.ceil(nw[0] / 100 * inetN - n)) } : null };
+    };
+    mu.ladderExpect = muLadder(muTotal, inetTotal);
+    mu.ladderOpen = muLadder(muOpen, inet.online.open + inet.whole.open);
+
+    // 3) 매출UP Point (TV 기본 2P · 추가 1P · M/U 2P)
+    const P = S.point;
+    const tvMainOpen = status.open.total.main, tvExtraOpen = status.open.total.extra;
+    const tvMainWait = status.wait.total.main, tvExtraWait = status.wait.total.extra;
+    const rows = [
+      { key: 'tvMain', label: '기본단말', pt: P.tvMain, open: tvMainOpen, wait: tvMainWait, rate: R.tv },
+      { key: 'tvExtra', label: '추가단말', pt: P.tvExtra, open: tvExtraOpen, wait: tvExtraWait, rate: R.tv },
+      { key: 'mu', label: 'M/U', pt: P.mu, open: muOpen, wait: muWait, rate: R.mu },
+    ].map((x) => Object.assign(x, { expect: floor(x.wait * x.rate) }, { total: x.open + floor(x.wait * x.rate) }));
+    const openPt = rows.reduce((s, x) => s + x.open * x.pt, 0);
+    const expectPt = rows.reduce((s, x) => s + x.total * x.pt, 0);
+    const tierOf = (pt) => (pt < P.step ? 0 : Math.min(P.max, Math.floor(pt / P.step) * P.step));
+    // 구간 = 500P 단위(최대 12,000P), 지급금액(VAT 포함) = 구간 Point와 같은 숫자의 만원 (사용자 정책표 2026-12-11)
+    // 다음 구간까지 모자란 Point를 건수로: TV 기본 · M/U는 2P라 반올림 올림 ÷ 2, 추가단말은 1P라 그대로
+    const ladder = (pt) => {
+      const tier = tierOf(pt), next = pt >= P.max ? null : (pt < P.step ? P.step : tier + P.step);
+      const gap = next === null ? 0 : next - pt;
+      return { pt, tier, pay: tier, next, nextPay: next, gap, by2P: Math.ceil(gap / 2), by1P: gap };
+    };
+    const tvPt = (k) => rows[0][k] * rows[0].pt + rows[1][k] * rows[1].pt, muPt = (k) => rows[2][k] * rows[2].pt;
+    const point = { rows, openPt, expectPt, target: S.pointTarget, need: Math.max(0, S.pointTarget - expectPt),
+      tierOpen: tierOf(openPt), tierExpect: tierOf(expectPt), nextTier: expectPt >= P.max ? null : tierOf(expectPt) + P.step,
+      open: ladder(openPt), expect: ladder(expectPt), step: P.step, max: P.max,
+      tv: { open: tvPt('open'), expect: tvPt('total') }, mu: { open: muPt('open'), expect: muPt('total') } };
+
+    // 4) TV 모든G UP Point — 접수 달마다 (그달 접수 · 다음 달 말까지 개통), 단독 제외
+    //    그달 접수 파일이 없으면 저장해 둔 건수(opts.saved[달].allg)로
+    const A = S.allg;
+    const part = (open, wait, rate) => { const expect = floor(wait * rate); return { open, wait, expect, total: open + expect }; };
+    const allgFor = (month) => {
+      const list = wired('wired-recv', month).filter((r) => !/^단독/.test(r.set));
+      let g, fromSaved = false;
+      if (list.length) {
+        const tv = list.filter((r) => isTv(r) && isAllG(r));
+        const up = list.filter((r) => isTvUpsell(r));
+        // 개통 = 개통 파일 마지막 날까지 개통완료, 대기 = 접수완료 + 그 뒤 개통된 건 (사용자 확인 2026-12-11: 12월 접수 기본 개통 152 · 대기 122)
+        const openA = (r) => done(r) && !(r.open > cutW), waitA = (r) => waiting(r) || (done(r) && r.open > cutW);
+        const cnt = (l, extra) => { const sel = l.filter((r) => isExtra(r) === extra); return [count(sel, openA), count(sel, waitA)]; };
+        g = { main: part(...cnt(tv, false), R.tv), extra: part(...cnt(tv, true), R.tv), upMain: part(...cnt(up, false), R.upsell), upExtra: part(...cnt(up, true), R.upsell) };
+      } else {
+        const v = opts.saved && opts.saved[month] && opts.saved[month].allg;
+        if (!v) return null;
+        fromSaved = true;
+        const n = (k) => Number(v[k]) || 0;
+        g = { main: part(n('main'), n('mainWait'), R.tv), extra: part(n('extra'), n('extraWait'), R.tv), upMain: part(n('upMain'), n('upMainWait'), R.upsell), upExtra: part(n('upExtra'), n('upExtraWait'), R.upsell) };
+      }
+      const sum = (k) => Object.keys(g).reduce((s, x) => s + g[x][k] * A.pts[x], 0);
+      const openPt = Math.round(sum('open') * 10) / 10, expectPt = Math.round(sum('total') * 10) / 10;
+      let won = 0; for (const [p, w] of A.tiers) if (expectPt >= p) won = w;
+      return { month, until: addMonths(month, 1), fromSaved, ...g, openPt, expectPt, perPoint: won, pay: Math.round(expectPt * won) };
+    };
+    const allg = [addMonths(M, -1), M].map(allgFor).filter(Boolean);
+
+    // 5) 동절기 동력유지 (접수 달별, 취소 · 해지 · 반품 뺌)
+    const W = S.winter;
+    const winterMonth = (month) => {
+      // 동절기 = '가번 생성된' 접수 건: 가입번호가 있는 건 (취소돼도 가번이 나왔으면 들어감, 보류 · 가번 없는 취소는 빠짐), 해지(철회)는 뺌
+      // (사용자 확인 2026-12-11: 12월 인터넷 793 · 1G 137 · TV 647 · 모든G 309 — 이 규칙으로 792 · 137 · 647 · 311)
+      // 가입번호 칸이 없는 파일이면 예전처럼 취소 · 반품 뺀 건
+      const list = wired('wired-recv', month).filter((r) => (r.gaBun === null ? !dead(r) : r.gaBun) && !/해지/.test(r.status));
+      if (!list.length) return opts.saved && opts.saved[month] && opts.saved[month].winter ? Object.assign({ fromSaved: true }, opts.saved[month].winter) : null;
+      const internet = count(list, isInternet), g1 = count(list, (r) => isInternet(r) && is1G(r));
+      const tv = count(list, isTv), allG = count(list, (r) => (isTv(r) && isAllG(r)) || isTvUpsell(r));
+      return { internet, g1, tv, allg: allG };
+    };
+    const wm = W.months.map((m) => ({ month: m, v: winterMonth(m) }));
+    const wsum = { internet: 0, g1: 0, tv: 0, allg: 0 };
+    for (const x of wm) if (x.v) for (const k of Object.keys(wsum)) wsum[k] += x.v[k] || 0;
+    const grade = (v, [goal, min]) => (v >= goal ? 20 : v >= min ? 10 : 0);
+    const ratio = (a, b) => (b ? a / b : 0);
+    const winter = { months: wm.map((x) => ({ month: x.month, ...(x.v || {}), g1Rate: x.v ? ratio(x.v.g1, x.v.internet) : 0, allgRate: x.v ? ratio(x.v.allg, x.v.tv) : 0, missing: !x.v })),
+      sum: { ...wsum, g1Rate: ratio(wsum.g1, wsum.internet), allgRate: ratio(wsum.allg, wsum.tv) }, goals: W };
+    winter.grade = { internet: grade(wsum.internet, W.internet), g1: grade(winter.sum.g1Rate, W.g1), tv: grade(wsum.tv, W.tv), allg: grade(winter.sum.allgRate, W.allg) };
+
+    // 오늘까지 와야 할 진도 (지난 영업일 ÷ 그달 영업일) — 화면의 신호등 색 기준
+    const pace = monthDays ? Math.min(1, Math.max(0, (monthDays - workdays) / monthDays)) : 0;
+    // 일별 실개통 (그래프용): 그달 1일 ~ 말일, 영업일 표시
+    const daily = { days: [] };
+    if (M) {
+      const last = new Date(Date.UTC(Number(M.slice(0, 4)), Number(M.slice(5, 7)), 0)).getUTCDate();
+      for (let i = 1; i <= last; i++) { const dt = M + '-' + pad(i); daily.days.push({ date: dt, wd: isWorkday(dt) }); }
+      const per = (list, f) => { const o = {}; for (const r of list) if (f(r) && monthOf(r.open) === M) o[r.open] = (o[r.open] || 0) + 1; return o; };
+      daily.online = per(wOpen, (r) => isInternet(r) && done(r) && channel(r) === 'online');
+      daily.whole = per(wOpen, (r) => isInternet(r) && done(r) && channel(r) === 'whole');
+      daily.inet = {}; for (const o of [daily.online, daily.whole]) for (const k in o) daily.inet[k] = (daily.inet[k] || 0) + o[k];
+      daily.mu = per(mOpen, (r) => done(r) && ours(r) && !isClaim(r));
+      const tvM = per(wOpen, (r) => isTv(r) && !isExtra(r) && done(r) && channel(r) !== 'etc');
+      const tvE = per(wOpen, (r) => isTv(r) && isExtra(r) && done(r) && channel(r) !== 'etc');
+      daily.pt = {}; for (const d of daily.days) { const v = (tvM[d.date] || 0) * P.tvMain + (tvE[d.date] || 0) * P.tvExtra + (daily.mu[d.date] || 0) * P.mu; if (v) daily.pt[d.date] = v; }
+    }
+    return { month: M, asOf, workdays, monthDays, pace, daily, files: info.map(({ recs, ...f }) => f), have, internet, status, mu, point, allg, winter };
+  }
+
+  // 저장할 건수만 (고객 정보 없음)
+  function snapshot(r) {
+    const allg = {};
+    for (const g of r.allg) if (!g.fromSaved) allg[g.month] = { main: g.main.open, mainWait: g.main.wait, extra: g.extra.open, extraWait: g.extra.wait,
+      upMain: g.upMain.open, upMainWait: g.upMain.wait, upExtra: g.upExtra.open, upExtraWait: g.upExtra.wait };
+    const winter = {}; for (const m of r.winter.months) if (!m.missing && !m.fromSaved) winter[m.month] = { internet: m.internet, g1: m.g1, tv: m.tv, allg: m.allg };
+    return { month: r.month, asOf: r.asOf,
+      online: r.internet.online.open, onlineWait: r.internet.online.wait, whole: r.internet.whole.open, wholeWait: r.internet.whole.wait,
+      inetOpen: r.status.open.total.internet, tvOpen: r.status.open.total.tv, allgOpen: r.status.open.total.allg,
+      inetTotal: r.internet.total, tvMain: r.point.rows[0].open, tvExtra: r.point.rows[1].open, mu: r.mu.open, muWait: r.mu.wait,
+      muTotal: r.mu.total, openPt: r.point.openPt, expectPt: r.point.expectPt, allg, winter };
+  }
+
+  return { DEFAULTS, settingsOf, toRecords, classify, compute, snapshot, workdaysAfter, workdaysIn, dateStr, monthLabel, addMonths, KIND_LABEL };
+}));
+</script>
+<script>
+{
+const C = window.GradeCalc;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+const f1 = (n) => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('ko-KR');
+const pct = (x) => (Math.floor((Number(x) || 0) * 1000) / 10) + '%';
+const md = (d) => (d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '');
+const won = (man) => (man >= 10000 ? f1(man / 10000) + '억' : f0(man) + '만') + '원';
+const delta = (now, prev) => {
+  if (prev === undefined || prev === null) return '';
+  const d = Math.round((now - prev) * 10) / 10;
+  return '<span class="' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : d < 0 ? '−' : '±') + f1(Math.abs(d)) + '</span>';
+};
+const msg = (t, err) => { $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); };
+
+// ───── 저장소: GitHub 저장소(공개 페이지) · claude.ai 저장 공간 · 이 브라우저 중 하나 ─────
+// GitHub 모드(window.GRADE_GH = { owner, repo, branch }): 기록을 저장소의 data/ 아래 JSON 파일로 둬요.
+//   보기 = 누구나(GitHub Pages 주소의 파일을 읽음), 저장 = 그 저장소 쓰기 권한이 있는 GitHub 토큰을 넣은 사람 (사용자 결정 2026-12-11)
+//   data/state.json(설정 · 직전대비) · data/index.json(기록 목록) · data/reports/<보고일>.json(그날 보고서 전체 — 건수만, 고객 정보 없음)
+let state = { settings: {}, saved: {}, history: [] };
+let db = null, canWrite = true;
+const LS = 'kt-grade-state', LSR = 'kt-grade-reports', LST = 'kt-grade-gh-token';
+const GH = window.GRADE_GH || null;
+let dbStatus = 'wait', dbError = '';   // wait · ok · none · error · view(GitHub 보기 전용)
+let ghToken = ''; try { ghToken = localStorage.getItem(LST) || ''; } catch (e) {}
+const b64 = (str) => btoa(unescape(encodeURIComponent(str)));
+const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+function ghApi(path, opt) {
+  opt = opt || {};
+  const h = { Accept: 'application/vnd.github+json' }; if (ghToken) h.Authorization = 'Bearer ' + ghToken;
+  if (opt.body) h['Content-Type'] = 'application/json';
+  return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
+}
+async function ghRead(file) {   // 없으면 null
+  if (ghToken) {
+    const r = await ghApi('/contents/' + file + '?ref=' + GH.branch);
+    if (r.status === 404) return null; if (!r.ok) throw new Error('GitHub 읽기 ' + r.status);
+    const j = await r.json(); return JSON.parse(unb64(j.content));
+  }
+  const r = await fetch(file + '?t=' + Date.now(), { cache: 'no-store' });   // 누구나: Pages 주소에서
+  if (r.status === 404) return null; if (!r.ok) throw new Error('읽기 ' + r.status);
+  return r.json();
+}
+async function ghSha(file) { const r = await ghApi('/contents/' + file + '?ref=' + GH.branch); if (r.status === 404) return null; if (!r.ok) throw new Error('GitHub ' + r.status); return (await r.json()).sha; }
+async function ghWrite(file, obj, message) {
+  for (let i = 0; i < 3; i++) {   // 다른 곳에서 동시에 고쳤으면(409) 다시
+    const sha = await ghSha(file);
+    const r = await ghApi('/contents/' + file, { method: 'PUT', body: { message, content: b64(JSON.stringify(obj, null, 1)), branch: GH.branch, sha: sha || undefined } });
+    if (r.ok) return; if (r.status !== 409 && r.status !== 422) throw new Error('GitHub 저장 ' + r.status + (r.status === 401 || r.status === 403 ? ' (토큰 권한 확인)' : ''));
+  }
+  throw new Error('GitHub 저장 충돌 — 잠시 뒤 다시 해 주세요');
+}
+async function ghDelete(file, message) {
+  const sha = await ghSha(file); if (!sha) return;
+  const r = await ghApi('/contents/' + file, { method: 'DELETE', body: { message, sha, branch: GH.branch } });
+  if (!r.ok) throw new Error('GitHub 지우기 ' + r.status);
+}
+const summaryOf = (x) => ({ date: x.date, name: x.name || '', savedAt: x.savedAt, asOf: x.asOf, month: x.month, sum: x.sum });
+async function ghIndexUpdate(fn, message) {
+  const list = (await ghRead('data/index.json')) || [];
+  const next = fn(list).sort((a, b) => (a.date < b.date ? 1 : -1));
+  await ghWrite('data/index.json', next, message);
+}
+// 저장소별 동작 하나로 모음
+const store = {
+  async state() {
+    if (GH) return ghRead('data/state.json');
+    if (db) { const s = await db.doc('grade/state').get(); return s.exists ? s.data() : null; }
+    return null;
+  },
+  async putState(data) {
+    if (GH) return ghWrite('data/state.json', data, '설정 · 직전대비 저장');
+    if (db) return db.doc('grade/state').set(data);
+  },
+  async list() {
+    if (GH) return (await ghRead('data/index.json')) || [];
+    if (db) { const q = await db.collection('reports').get(); return q.docs.map((d) => d.data()); }
+    return null;
+  },
+  async get(date) {
+    if (GH) return ghRead('data/reports/' + date + '.json');
+    return reports.find((x) => x.date === date) || null;
+  },
+  async put(rec) {
+    if (GH) { await ghWrite('data/reports/' + rec.date + '.json', rec, rec.date + ' 보고 저장'); return ghIndexUpdate((l) => l.filter((x) => x.date !== rec.date).concat([summaryOf(rec)]), rec.date + ' 기록 목록'); }
+    if (db) return db.collection('reports').doc(rec.date).set(rec);
+  },
+  async del(date) {
+    if (GH) { await ghDelete('data/reports/' + date + '.json', date + ' 보고 지움'); return ghIndexUpdate((l) => l.filter((x) => x.date !== date), date + ' 기록 목록'); }
+    if (db) return db.collection('reports').doc(date).delete();
+  },
+};
+const shared = () => !!(GH || db);   // 다른 PC와 같이 보는 저장소인지
+function storeNote() {
+  const el = $('storeNote'); if (!el) return;
+  const tokenBtn = GH ? ' <button type="button" class="tokbtn" id="tokBtn">' + (ghToken ? '토큰 바꾸기' : '저장 토큰 넣기') + '</button>' : '';
+  el.className = 'store ' + (dbStatus === 'view' ? 'wait' : dbStatus);
+  const t = dbStatus === 'ok' ? (GH ? 'GitHub 저장소에 저장돼요 — 이 주소를 여는 누구나 같은 기록을 봐요' : 'claude.ai에 저장돼요 — 다른 PC에서 열어도 같은 기록이 보여요')
+    : dbStatus === 'view' ? '보기 전용 — 기록은 누구나 볼 수 있고, 저장하려면 저장 토큰을 넣어 주세요'
+    : dbStatus === 'wait' ? '저장 공간에 연결하는 중…'
+    : dbStatus === 'error' ? '⚠ 저장 공간에 저장하지 못했어요 (' + dbError + ')'
+    : '⚠ 저장 공간에 연결되지 않았어요 — 기록이 이 브라우저에만 저장돼요';
+  el.innerHTML = esc(t) + tokenBtn;
+}
+async function loadState() {
+  try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) state = Object.assign(state, s); } catch (e) {}
+  storeNote();
+  if (GH) {
+    canWrite = false; dbStatus = 'view';
+    if (ghToken) {
+      try { const r = await ghApi(''); const j = r.ok ? await r.json() : null; canWrite = !!(j && j.permissions && j.permissions.push); dbStatus = canWrite ? 'ok' : 'error'; if (!canWrite) dbError = r.ok ? '이 토큰엔 쓰기 권한이 없어요' : '토큰이 맞지 않아요 (' + r.status + ')'; }
+      catch (e) { dbStatus = 'error'; dbError = '연결 실패'; }
+    }
+  } else {
+    try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+    dbStatus = db ? 'ok' : 'none';
+    if (db) { try { const u = await window.claude.use('user'); if (u) { const c = await u.can('data.write'); if (c === false) canWrite = false; } } catch (e) {} }
+  }
+  try { const s = await store.state(); if (s) state = Object.assign({ settings: {}, saved: {}, history: [] }, s); }
+  catch (e) { if (shared()) { dbStatus = 'error'; dbError = e.message || '읽기 실패'; } }
+  $('saveBtn').title = canWrite ? '' : '보기 전용이라 저장할 수 없어요'; $('setSave').disabled = !canWrite;
+  await loadReports();
+  if (!GH) await syncLocalReports();
+  storeNote(); renderSettings(); renderHistory(); render();
+}
+// (claude.ai 모드) 이 브라우저에만 있던 기록을 claude.ai 저장 공간으로 올려요
+async function syncLocalReports() {
+  if (!db || dbStatus !== 'ok' || !canWrite) return;
+  let local = []; try { local = JSON.parse(localStorage.getItem(LSR) || '[]'); } catch (e) {}
+  const have = new Set(reports.map((x) => x.date));
+  const up = local.filter((x) => x && x.date && x.report && !have.has(x.date));
+  let n = 0;
+  for (const r of up) { try { await store.put(r); reports.push(r); n++; } catch (e) { dbStatus = 'error'; dbError = e.code || e.message || '쓰기 실패'; break; } }
+  if (n) { reports.sort((a, b) => (a.date < b.date ? 1 : -1)); msg('이 PC에만 있던 보고 ' + n + '개를 claude.ai에 올렸어요. 이제 다른 PC에서도 보여요.'); }
+  try { const snap = await db.doc('grade/state').get(); if (!snap.exists && (state.history.length || Object.keys(state.settings).length)) await db.doc('grade/state').set(JSON.parse(JSON.stringify(state))); } catch (e) {}
+}
+// ───── 날짜별 보고 (보고일마다 보고서 전체를 건수로 저장 — 고객 정보 없음) ─────
+let reports = [];   // [{ date, name, savedAt, asOf, month, sum, report? }] 최신 날짜 먼저 (GitHub 모드는 목록엔 report 없음, 볼 때 받아 옴)
+let VIEW = null;    // 지난 보고를 보는 중이면 그 기록
+function ymd(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const WK = ['일', '월', '화', '수', '목', '금', '토'];
+function dayLabel(k) { const [y, m, d] = k.split('-').map(Number); return m + '월 ' + d + '일(' + WK[new Date(y, m - 1, d).getDay()] + ')'; }
+async function loadReports() {
+  let list = null;
+  if (shared()) { try { list = await store.list(); } catch (e) { dbStatus = 'error'; dbError = e.code || e.message || '읽기 실패'; } }
+  if (!list) { try { list = JSON.parse(localStorage.getItem(LSR) || '[]'); } catch (e) { list = []; } }
+  reports = list.filter((x) => x && x.date && (x.report || x.sum)).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+function keepLocal() { if (GH) return; try { localStorage.setItem(LSR, JSON.stringify(reports.filter((x) => x.report).slice(0, 60))); } catch (e) {} }
+async function saveReport(silent) {
+  if (!R || VIEW) return false;
+  if (!canWrite) { if (!silent) msg('보기 전용이라 저장할 수 없어요. ' + (GH ? '[저장 토큰 넣기]로 토큰을 넣으면 저장돼요.' : ''), true); return false; }
+  const date = ymd();
+  const old = reports.find((x) => x.date === date);
+  const rec = { date, name: old ? old.name || '' : '', savedAt: new Date().toLocaleString('ko-KR'), asOf: R.asOf, month: R.month,
+    sum: { inetTotal: R.internet.total, inetOpen: R.internet.online.open + R.internet.whole.open, online: R.internet.online.open, whole: R.internet.whole.open,
+      muTotal: R.mu.total, muPay: R.mu.ladderExpect ? R.mu.ladderExpect.payW : 0, expectPt: R.point.expectPt, pointPay: R.point.expect ? R.point.expect.pay : 0 },
+    report: JSON.parse(JSON.stringify(R)) };
+  reports = [rec].concat(reports.filter((x) => x.date !== date)); keepLocal();
+  if (shared() && dbStatus !== 'none') {
+    if (!silent) msg('저장하는 중…');
+    try { await store.put(rec); dbStatus = 'ok'; }
+    catch (e) { dbStatus = 'error'; dbError = e.code || e.message || '쓰기 실패'; storeNote(); renderHistory(); msg('⚠ 저장하지 못했어요 (' + dbError + ').', true); return false; }
+  }
+  storeNote(); renderHistory();
+  if (!shared()) { msg('⚠ 저장 공간에 연결되지 않아 이 브라우저에만 저장했어요.', true); return true; }
+  if (!silent) msg(dayLabel(date) + ' 보고를 ' + (old ? '새 내용으로 덮어 저장했어요.' : '저장했어요. 위 \'날짜별 보고 기록\'에서 언제든 다시 볼 수 있어요.') + (GH ? ' (GitHub 페이지에 반영되기까지 1~2분 걸릴 수 있어요)' : ''));
+  return true;
+}
+async function deleteReport(date) {
+  if (shared()) await store.del(date);
+  reports = reports.filter((x) => x.date !== date); keepLocal();
+  if (VIEW && VIEW.date === date) VIEW = null;
+  renderHistory(); render();
+}
+// 기록의 날짜 · 이름 고치기: 날짜가 바뀌면 새 날짜로 옮기고 예전 것은 지움
+async function editReport(oldDate, newDate, name) {
+  let rec = reports.find((x) => x.date === oldDate); if (!rec) return;
+  if (!rec.report && shared()) rec = Object.assign({}, rec, await store.get(oldDate));
+  const next = Object.assign({}, rec, { date: newDate, name: name || '' });
+  if (shared()) { await store.put(next); if (newDate !== oldDate) await store.del(oldDate); }
+  reports = reports.filter((x) => x.date !== oldDate && x.date !== newDate);
+  reports.push(next); reports.sort((a, b) => (a.date < b.date ? 1 : -1)); keepLocal();
+  if (VIEW && VIEW.date === oldDate) VIEW = next;
+  editing = null; renderHistory(); if (VIEW) render();
+}
+let editing = null;   // 고치는 중인 기록 날짜
+async function viewReport(date) {
+  let r = reports.find((x) => x.date === date); if (!r) return;
+  if (!r.report) {
+    msg('불러오는 중…');
+    try { const full = await store.get(date); if (!full || !full.report) throw new Error('파일이 없어요'); r = Object.assign(r, full); msg(''); }
+    catch (e) { msg('그날 보고를 불러오지 못했어요: ' + (e.message || e), true); return; }
+  }
+  VIEW = r; render(); $('report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function persist() {
+  const data = JSON.parse(JSON.stringify(state));
+  try { localStorage.setItem(LS, JSON.stringify(data)); } catch (e) {}
+  if (shared() && canWrite) { try { await store.putState(data); } catch (e) { dbStatus = 'error'; dbError = e.code || e.message || '쓰기 실패'; storeNote(); throw e; } }
+}
+// 저장 토큰 (GitHub 모드): 이 브라우저에만 보관, 화면에 다시 보이지 않음
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest || !e.target.closest('#tokBtn')) return;
+  let f = $('tokForm');
+  if (f) { f.remove(); return; }
+  f = document.createElement('div'); f.id = 'tokForm'; f.className = 'tokform';
+  f.innerHTML = '<p class="note">GitHub에서 <b>' + esc(GH.owner + '/' + GH.repo) + '</b> 저장소 하나에만 <b>Contents: Read and write</b> 권한을 준 토큰을 넣어 주세요. ' +
+    '<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">토큰 만들기</a> · 토큰은 이 브라우저에만 저장되고 화면에 다시 보이지 않아요.</p>' +
+    '<div class="tokrow"><input type="password" id="tokIn" class="hin wide" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub 토큰"><button type="button" class="main" id="tokSave">확인 후 저장</button>' + (ghToken ? '<button type="button" id="tokDel">토큰 지우기</button>' : '') + '</div><p class="note" id="tokMsg"></p>';
+  $('storeNote').after(f); $('tokIn').focus();
+});
+document.addEventListener('click', async (e) => {
+  if (e.target.id === 'tokDel') { ghToken = ''; try { localStorage.removeItem(LST); } catch (er) {} $('tokForm').remove(); await loadState(); msg('토큰을 지웠어요. 이제 이 브라우저는 보기 전용이에요.'); }
+  if (e.target.id !== 'tokSave') return;
+  const t = $('tokIn').value.trim(); if (!t) { $('tokMsg').textContent = '토큰을 넣어 주세요.'; return; }
+  $('tokMsg').textContent = '확인하는 중…';
+  const keep = ghToken; ghToken = t;
+  try {
+    const r = await ghApi(''); const j = r.ok ? await r.json() : null;
+    if (!(j && j.permissions && j.permissions.push)) throw new Error(r.ok ? '이 토큰엔 이 저장소 쓰기 권한이 없어요' : '토큰이 맞지 않아요 (' + r.status + ')');
+    try { localStorage.setItem(LST, t); } catch (er) {}
+    $('tokForm').remove(); await loadState(); msg('토큰을 확인했어요. 이제 이 브라우저에서 저장할 수 있어요.');
+  } catch (er) { ghToken = keep; $('tokMsg').textContent = '⚠ ' + (er.message || er); }
+});
+
+// ───── 파일 읽기 (ExcelJS는 처음 넣을 때 불러옴) ─────
+let files = [];   // { name, recs, kind, basis, month, from, to }
+let excelReady = null;
+function loadExcel() {
+  if (window.ExcelJS) return Promise.resolve();
+  if (!excelReady) excelReady = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    s.onload = ok; s.onerror = () => { excelReady = null; no(new Error('엑셀 읽기 도구를 못 불러왔어요. 인터넷 연결을 확인해 주세요.')); };
+    document.head.appendChild(s);
+  });
+  return excelReady;
+}
+async function readFile(file) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  const ws = wb.worksheets[0];
+  if (!ws) throw new Error('시트가 없어요');
+  let header = null; const rows = [];
+  ws.eachRow({ includeEmpty: false }, (row) => { const v = row.values.slice(1); if (!header) header = v; else rows.push(v); });
+  if (!header) throw new Error('빈 파일이에요');
+  const recs = C.toRecords(header, rows);
+  return Object.assign({ name: file.name, recs }, C.classify(recs));
+}
+async function addFiles(list) {
+  list = [...list].filter((f) => /\.xlsx$/i.test(f.name));
+  if (!list.length) { msg('.xlsx 파일만 넣을 수 있어요.', true); return; }
+  msg('읽는 중… (' + list.length + '개)');
+  try { await loadExcel(); } catch (e) { msg(e.message, true); return; }
+  const errs = [];
+  for (const f of list) {
+    try {
+      const r = await readFile(f);
+      files = files.filter((x) => !(x.kind === r.kind && x.basis === r.basis && x.month === r.month));
+      files.push(r);
+    } catch (e) { errs.push(f.name + ': ' + (e.message || e)); }
+  }
+  msg(errs.length ? '못 읽은 파일 — ' + errs.join(' / ') : '다 읽었어요. 아래 보고서를 확인하세요.', errs.length > 0);
+  render(); renderSettings();
+}
+const drop = $('drop');
+$('pick').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+for (const el of [document.body]) {
+  ['dragenter', 'dragover'].forEach((t) => el.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => el.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
+  el.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+}
+
+// ───── 보고서 ─────
+let R = null;
+function prevSnap(month) {
+  const h = state.history.filter((x) => x.month === month);
+  return h.length ? h[h.length - 1] : null;
+}
+const rate100 = (v, t) => (t ? Math.floor(v / t * 100) : 0);
+function track(open, expect, target, pace) {
+  const w = (v) => (target ? Math.min(100, v / target * 100) : 0).toFixed(2) + '%';
+  return '<div class="track"><i class="e" style="width:' + w(expect) + '"></i><i class="o" style="width:' + w(open) + '"></i>' +
+    (pace && R ? '<i class="pace" style="left:' + (R.pace * 100).toFixed(2) + '%"><span>오늘 진도 ' + Math.round(R.pace * 100) + '%</span></i>' : '') + '</div>';
+}
+// 정책 카드: 큰 숫자(예상) / 목표, 달성률, 막대, 숫자 3개, 더 필요한 것, 접힌 표
+const ST = { good: '순항', warn: '주의', bad: '부족' };
+function status(open, target) {
+  if (!R || !target) return '';
+  if (open >= target) return 'good';
+  const need = R.pace * target;
+  return open >= need ? 'good' : open >= need * 0.8 ? 'warn' : 'bad';
+}
+function card(o) {
+  const r = rate100(o.value, o.target);
+  const st = o.noPace ? '' : status(o.open, o.target);
+  return '<section class="card' + (o.wide ? ' wide' : '') + (st ? ' st-' + st : '') + (o.noPace ? '' : ' has-pace') + '" style="--hue:' + (o.hue || '#333') + '">' +
+    '<div class="ct"><h2>' + o.title + '</h2><span class="goal">' + o.goal + '</span></div>' +
+    '<div class="fig"><span class="big num">' + o.big + '</span><span class="of">' + o.of + '</span><span class="badge num">' + (st ? '<em>' + ST[st] + '</em>' : '') + r + '%</span></div>' +
+    track(o.open, o.value, o.target, !o.noPace) +
+    '<div class="stats">' + o.stats.map(([l, v, d]) => '<div>' + l + '<b>' + v + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</div>').join('') + '</div>' +
+    (o.need ? '<div class="need' + (o.needOk ? ' ok' : '') + '">' + o.need + '</div>' : '') +
+    (o.more ? '<details class="more"><summary>자세히</summary>' + o.more + '</details>' : '') + '</section>';
+}
+// ───── 실개통 중심 카드: 누적 실개통 추이 그래프 (시안 C, 사용자 선택 2026-12-11) ─────
+
+function cum(series) {   // 그달 1일부터 기준일까지 누적
+  const out = []; let c = 0;
+  for (const d of R.daily.days) { if (d.date > R.asOf) break; c += (series && series[d.date]) || 0; out.push(c); }
+  return out;
+}
+function paceAt(target) { return Math.round(target * R.pace); }
+function lineChart(o) {   // 누적 실개통(크게) + 오늘 자리에 가설 예상 빗금 기둥 + 목표 페이스 (영업일 기준 직선)
+  const W = 340, H = 160, L = 6, Rr = 66, T = 30, B = 20, days = R.daily.days, N = days.length;
+  const tot = days.filter((d) => d.wd).length || 1; let w = 0;
+  const paceLine = days.map((d) => { if (d.wd) w++; return o.target * w / tot; });
+  const c = cum(o.series), now = c.length ? c[c.length - 1] : 0;
+  const max = Math.max(o.target, o.expect, now) * 1.06;
+  const x = (i) => L + i / (N - 1) * (W - L - Rr), y = (v) => H - B - v / max * (H - T - B);
+  const pts = (arr) => arr.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  const i0 = c.length - 1, xi = x(Math.max(0, i0)), id = 'h' + Math.random().toString(36).slice(2, 7);
+  const lx = Math.min(xi, W - Rr - 70);   // 라벨이 오른쪽 목표 글자와 겹치지 않게
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lc" role="img" aria-label="누적 실개통 그래프">' +
+    '<defs><pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="var(--st)" opacity=".45"/></pattern></defs>' +
+    '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="var(--line)"/>' +
+    '<polyline points="' + pts(paceLine) + '" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>' +
+    '<text x="' + (W - Rr + 4) + '" y="' + (y(o.target) + 4) + '" class="lt">목표 ' + f0(o.target) + '</text>' +
+    (i0 >= 0 ? '<rect x="' + (xi - 6) + '" y="' + y(o.expect) + '" width="12" height="' + Math.max(0, y(now) - y(o.expect)) + '" fill="url(#' + id + ')" stroke="var(--st)" stroke-width="1" stroke-dasharray="2 2"/>' +
+      '<text x="' + (lx + 10) + '" y="' + Math.min(y(o.expect) + 4, y(now) - 17) + '" class="lt" style="fill:var(--soft)">예상 ' + f0(o.expect) + '</text>' +
+      '<polygon points="' + x(0) + ',' + y(0) + ' ' + pts(c) + ' ' + xi + ',' + y(0) + '" fill="var(--st)" opacity=".2"/>' +
+      '<polyline points="' + pts(c) + '" fill="none" stroke="var(--st)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + xi + '" cy="' + y(now) + '" r="5.5" fill="var(--st)" stroke="var(--card)" stroke-width="2"/>' +
+      '<text x="' + (lx + 10) + '" y="' + (y(now) + 6) + '" class="lb" style="fill:var(--st)">실개통 ' + f0(now) + '</text>' : '') +
+    '<text x="' + L + '" y="' + (H - 4) + '" class="lt">1일</text><text x="' + (W - Rr) + '" y="' + (H - 4) + '" class="lt" text-anchor="end">' + days.length + '일</text>' +
+    '<text x="' + xi + '" y="' + (H - 4) + '" class="lt" text-anchor="middle">오늘</text></svg>';
+}
+// o: title, unit, open(실개통), target, expect(개통예상), series(일별 실개통), need(예상 기준 필요 문구), more
+// 숫자 · 달성률 · 필요 건수 = 개통예상 기준, 그래프 = 실개통을 크게 (사용자 확인 2026-12-11)
+function realCard(o) {
+  const st = status(o.open, o.target), u = o.unit;
+  const pt = paceAt(o.target), diff = o.open - pt;
+  const head = '<div class="ct"><h2>' + o.title + '</h2><span class="goal">목표 ' + f0(o.target) + u + '</span></div>';
+  const badge = '<span class="badge num"><em>' + ST[st] + '</em>' + rate100(o.expect, o.target) + '%</span>';
+  const fig = '<div class="fig"><span class="big num">' + f0(o.expect) + '</span><span class="of">/ ' + f0(o.target) + u + ' 개통예상</span>' + badge + '</div>';
+  const real = '<p class="vsl">실개통 <b class="num">' + f0(o.open) + u + '</b> · <b class="' + (diff >= 0 ? 'up' : 'down') + '">' + (diff >= 0 ? '+' : '−') + f0(Math.abs(diff)) + u + '</b> ' + (diff >= 0 ? '진도보다 앞섬' : '진도보다 뒤짐') + '</p>';
+  const body = fig + '<div class="lcw">' + lineChart(o) + '</div><div class="lcl"><span class="k1">누적 실개통</span><span class="k3">가설 예상</span><span class="k2">목표 페이스</span></div>' +
+    real + '<div class="need' + (o.needOk ? ' ok' : '') + '">' + o.need + '</div>';
+  return '<section class="card st-' + st + '">' + head + body + (o.more ? '<details class="more"><summary>자세히</summary>' + o.more + '</details>' : '') + '</section>';
+}
+
+// KT 인터넷 한 카드: 목표는 총 건수 하나, 그래프에 도매 · 온라인 실개통을 쌓아서 같이 (사용자 요청 2026-12-11)
+const HUE = { whole: '#1f5fff', online: '#e0701a' };
+function inetChart(I) {
+  const W = 700, H = 210, L = 6, Rr = 170, T = 16, B = 20, days = R.daily.days, N = days.length;
+  const tot = days.filter((d) => d.wd).length || 1; let w = 0;
+  const pace = days.map((d) => { if (d.wd) w++; return I.target * w / tot; });
+  const cw = cum(R.daily.whole), co = cum(R.daily.online), ct = cw.map((v, i) => v + (co[i] || 0));
+  const now = ct.length ? ct[ct.length - 1] : 0, i0 = ct.length - 1;
+  const max = Math.max(I.target, I.total) * 1.06;
+  const x = (i) => L + i / (N - 1) * (W - L - Rr), y = (v) => H - B - v / max * (H - T - B);
+  const pts = (arr) => arr.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  const rev = (arr) => arr.map((v, i) => [i, v]).reverse().map(([i, v]) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  const xi = x(Math.max(0, i0)), id = 'hp' + Math.random().toString(36).slice(2, 6);
+  const eW = I.whole.total - I.whole.open, eO = I.online.total - I.online.open;
+  let g = '<defs><pattern id="' + id + 'w" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="' + HUE.whole + '" opacity=".5"/></pattern>' +
+    '<pattern id="' + id + 'o" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="' + HUE.online + '" opacity=".55"/></pattern></defs>' +
+    '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="var(--line)"/>' +
+    '<polyline points="' + pts(pace) + '" fill="none" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>';
+  if (i0 >= 0) {
+    g += '<polygon points="' + x(0) + ',' + y(0) + ' ' + pts(cw) + ' ' + xi + ',' + y(0) + '" fill="' + HUE.whole + '" opacity=".75"/>' +
+      '<polygon points="' + pts(cw) + ' ' + rev(ct) + '" fill="' + HUE.online + '" opacity=".75"/>' +
+      '<polyline points="' + pts(ct) + '" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>' +
+      // 가설 예상: 오늘 자리 위로 도매 몫 → 온라인 몫
+      '<rect x="' + (xi - 8) + '" y="' + y(now + eW) + '" width="16" height="' + Math.max(0, y(now) - y(now + eW)) + '" fill="url(#' + id + 'w)" stroke="' + HUE.whole + '" stroke-dasharray="2 2"/>' +
+      '<rect x="' + (xi - 8) + '" y="' + y(now + eW + eO) + '" width="16" height="' + Math.max(0, y(now + eW) - y(now + eW + eO)) + '" fill="url(#' + id + 'o)" stroke="' + HUE.online + '" stroke-dasharray="2 2"/>' +
+      '<circle cx="' + xi + '" cy="' + y(now) + '" r="5" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>';
+  }
+  const R0 = W - Rr + 10;
+  const lab = [{ y: y(I.target) + 4, h: '<text x="' + R0 + '" y="@" class="lt">목표 ' + f0(I.target) + '</text>', n: 1 },
+    { y: y(I.total) + 4, h: '<text x="' + R0 + '" y="@" class="lb2" style="fill:var(--soft)">개통예상 ' + f0(I.total) + '</text><text x="' + R0 + '" y="@+14" class="lt">온라인 ' + f0(I.online.total) + ' · 도매 ' + f0(I.whole.total) + '</text>', n: 2 },
+    { y: y(now) + 5, h: '<text x="' + R0 + '" y="@" class="lb">실개통 ' + f0(now) + '</text><text x="' + R0 + '" y="@+15" class="lt" style="fill:' + HUE.online + ';font-weight:700">온라인 ' + f0(I.online.open) + '</text><text x="' + (R0 + 78) + '" y="@+15" class="lt" style="fill:' + HUE.whole + ';font-weight:700">도매 ' + f0(I.whole.open) + '</text>', n: 2 }];
+  lab.sort((a, b) => a.y - b.y); let last = -99;
+  for (const l of lab) { const yy = Math.max(l.y, last + 16); last = yy + (l.n - 1) * 15; g += l.h.replace(/y="@\+(\d+)"/g, (m, k) => 'y="' + (yy + Number(k)) + '"').replace(/y="@"/g, 'y="' + yy + '"'); }
+  g += '<text x="' + L + '" y="' + (H - 4) + '" class="lt">1일</text><text x="' + (W - Rr) + '" y="' + (H - 4) + '" class="lt" text-anchor="end">' + N + '일</text>' +
+    '<text x="' + xi + '" y="' + (H - 4) + '" class="lt" text-anchor="middle">오늘</text>';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lc" role="img" aria-label="KT 인터넷 누적 실개통 (온라인 · 도매)">' + g + '</svg>';
+}
+function inetCard(I) {
+  const open = I.online.open + I.whole.open, st = status(open, I.target), pt = paceAt(I.target), diff = open - pt;
+  const row = (n, k, c) => '<tr><td><i class="dot" style="background:' + c + '"></i>' + n + '</td><td>' + f0(I[k].open) + '</td><td>' + f0(I[k].wait) + '</td><td>' + f0(I[k].expect) + '</td><td><b>' + f0(I[k].total) + '</b></td></tr>';
+  return '<section class="card inet st-' + st + '"><div class="ct"><h2>KT 인터넷 (온라인 + 도매)</h2><span class="goal">목표 ' + f0(I.target) + '건</span></div>' +
+    '<div class="fig"><span class="big num">' + f0(I.total) + '</span><span class="of">/ ' + f0(I.target) + '건 개통예상</span><span class="badge num"><em>' + ST[st] + '</em>' + rate100(I.total, I.target) + '%</span></div>' +
+    '<div class="lcw">' + inetChart(I) + '</div>' +
+    '<div class="lcl"><span class="kw">도매 실개통</span><span class="ko">온라인 실개통</span><span class="k3">가설 예상</span><span class="k2">목표 페이스</span></div>' +
+    '<div class="inet2"><div class="scroll"><table class="itb"><thead><tr><th></th><th>실개통</th><th>가설</th><th>예상(' + pct(I.rate) + ')</th><th>개통예상</th></tr></thead><tbody>' +
+      row('온라인', 'online', HUE.online) + row('도매', 'whole', HUE.whole) +
+      '<tr class="sum"><td>합계</td><td>' + f0(open) + '</td><td>' + f0(I.online.wait + I.whole.wait) + '</td><td>' + f0(I.online.expect + I.whole.expect) + '</td><td>' + f0(I.total) + '</td></tr></tbody></table></div>' +
+    '<div><p class="vsl">실개통 <b class="num">' + f0(open) + '건</b> · <b class="' + (diff >= 0 ? 'up' : 'down') + '">' + (diff >= 0 ? '+' : '−') + f0(Math.abs(diff)) + '건</b> ' + (diff >= 0 ? '진도보다 앞섬' : '진도보다 뒤짐') + '</p>' +
+    '<div class="need' + (I.need ? '' : ' ok') + '">' + (I.need ? '목표까지 <b>' + f0(I.need) + '건</b> · ' + R.workdays + '영업일 → 하루 <b>' + f0(I.perDay) + '건</b>' : '<b>목표 달성</b>') + '</div>' +
+    '<p class="note">하이브리드 약정갱신: 개통 ' + f0(I.hybrid.open) + ' · 가설 ' + f0(I.hybrid.wait) + ' → 예상 ' + f0(I.hybrid.total) + '건</p></div></div></section>';
+}
+
+// 매출UP Point (TV 기본 2P · 추가 1P · M/U 2P) — 보기 쉽게: 지금 구간 · 지급금액을 가장 크게, 다음 구간까지는 막대 + 건수 두 개 (2026-12-11 다시 정리)
+function pointCard(P) {
+  const e = P.expect, o = P.open, st = status(P.openPt, P.target);
+  const inStep = e.next === null ? 1 : (e.pt - e.tier) / P.step;
+  const row = (name, open, total, pts, cls) => '<tr class="' + (cls || '') + '"><td>' + name + '</td><td>' + open + '</td><td>' + total + '</td><td>' + pts + '</td></tr>';
+  const R0 = P.rows;
+  return '<section class="card w2 pcard st-' + st + '"><div class="ct"><h2>매출UP Point</h2><button class="polbtn" data-pol="point" type="button">정책 보기</button></div>' +
+    '<div class="pc2"><div class="pl">' +
+      '<div class="ptier"><div><span class="lbl">지금 구간</span><b class="num">' + f0(e.tier) + 'P</b></div><div class="arrow">→</div><div><span class="lbl">지급금액</span><b class="num ppay">' + f0(e.pay) + '<small>만원</small></b></div></div>' +
+      '<p class="psub">개통예상 <b class="num">' + f0(P.expectPt) + 'P</b> 기준 · VAT 포함</p>' +
+      (e.next === null ? '<div class="need ok"><b>최고 구간이에요</b></div>' :
+      '<div class="pstep"><div class="pst-h"><span class="num">' + f0(e.tier) + 'P</span><span>다음 <b class="num">' + f0(e.next) + 'P</b> · ' + f0(e.nextPay) + '만원</span></div>' +
+        '<div class="track"><i class="o" style="width:' + (inStep * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="pgap">다음 구간까지 <b class="num">' + f0(e.gap) + 'P</b> 남았어요</div></div>' +
+      '<div class="pneed"><div><span>TV 기본 · M/U</span><b class="num">' + f0(e.by2P) + '<small>건</small></b></div><div class="or">또는</div><div><span>추가단말만</span><b class="num">' + f0(e.by1P) + '<small>건</small></b></div></div>') +
+    '</div><div class="pr">' +
+      '<div class="scroll"><table class="ptb"><thead><tr><th></th><th>실개통</th><th>개통예상</th><th>예상 Point</th></tr></thead><tbody>' +
+        row('TV 기본단말', f0(R0[0].open), f0(R0[0].total), f0(R0[0].total * 2) + 'P') +
+        row('TV 추가단말', f0(R0[1].open), f0(R0[1].total), f0(R0[1].total) + 'P') +
+        row('M/U', f0(R0[2].open), f0(R0[2].total), f0(R0[2].total * 2) + 'P') +
+        row('합계', f0(P.openPt) + 'P', '', f0(P.expectPt) + 'P', 'sum') +
+      '</tbody></table></div>' +
+      '<div class="psplit"><div style="--w:' + (P.expectPt ? P.tv.expect / P.expectPt * 100 : 0).toFixed(1) + '%"><i></i></div><p><span class="k1">TV ' + f0(P.tv.expect) + 'P</span><span class="k2">M/U ' + f0(P.mu.expect) + 'P</span></p></div>' +
+      '<p class="note">실개통만 보면 ' + f0(P.openPt) + 'P → ' + f0(o.tier) + 'P 구간(' + f0(o.pay) + '만원)' + (o.next === null ? '' : ', 다음까지 ' + f0(o.gap) + 'P') + '. 목표 ' + f0(P.target) + 'P까지 ' + f0(P.need) + 'P.</p>' +
+    '</div></div></section>';
+}
+
+// M/U 그레이드: 지금 구간 → 지급금액(가중치 반영), 다음 구간까지 몇 건, 인터넷 대비 비중 (사용자 정책표 2026-12-11)
+function muCard(M) {
+  const e = M.ladderExpect, o = M.ladderOpen, st = status(M.open, M.target), S2 = C.settingsOf(state.settings).mu;
+  const inStep = e.next === null ? 1 : e.n < S2.min ? e.n / S2.min : (e.n - e.tier) / S2.step;
+  return '<section class="card mcard st-' + st + '"><div class="ct"><h2>M/U 그레이드</h2><button class="polbtn" data-pol="mu" type="button">정책 보기</button></div>' +
+    '<div class="ptier"><div><span class="lbl">지금 구간</span><b class="num">' + (e.tier ? f0(e.tier) + '건' : '—') + '</b></div><div class="arrow">→</div><div><span class="lbl">지급금액</span><b class="num ppay">' + f0(e.payW) + '<small>만원</small></b></div></div>' +
+    '<p class="psub">' + (e.pay ? f0(e.pay) + '만원 × 가중치 ' + e.weight + '%' : '100건부터 지급') + ' · 개통예상 <b class="num">' + f0(M.total) + '건</b> 기준</p>' +
+    (e.next === null ? '<div class="need ok"><b>최고 구간이에요</b></div>' :
+    '<div class="pstep"><div class="pst-h"><span class="num">' + (e.tier ? f0(e.tier) + '건' : '0건') + '</span><span>다음 <b class="num">' + f0(e.next) + '건</b> · ' + f0(e.nextPay) + '만원</span></div>' +
+      '<div class="track"><i class="o" style="width:' + (inStep * 100).toFixed(1) + '%"></i></div>' +
+      '<div class="pgap">다음 구간까지 <b class="num">' + f0(e.gap) + '건</b> 남았어요</div></div>') +
+    '<div class="mshare"><span>인터넷 대비 비중</span><b class="num">' + pct(e.share) + '</b><em>가중치 ' + e.weight + '%' + (e.nextWeight ? ' · ' + e.nextWeight.pct + '%까지 ' + f0(e.nextWeight.need) + '건' : ' (최고)') + '</em></div>' +
+    '<div class="stats"><div>실개통<b>' + f0(M.open) + '</b></div><div>개통대기<b>' + f0(M.wait) + '</b><small>× ' + pct(M.rate) + '</small></div><div>예상<b>+' + f0(M.expect) + '</b></div></div>' +
+    '<p class="note">실개통만 보면 ' + f0(o.n) + '건 → ' + (o.tier ? f0(o.tier) + '건 구간 ' + f0(o.pay) + '만원 × ' + o.weight + '% = ' + f0(o.payW) + '만원' : '아직 100건 전') + (o.next === null ? '' : ', 다음까지 ' + f0(o.gap) + '건') + '</p>' +
+    '<details class="more"><summary>지급 기준</summary><p class="note">100건부터 1,000만원, 50건마다 500만원씩 늘어서 2,450건 24,500만원 · 2,500건 이상 25,000만원 (VAT 포함). 예) 101~149건 1,000만원 · 150~199건 1,500만원.<br>가중치: 인터넷 대비 M/U 비중 20% 105% · 25% 108% · 30% 110% · 35% 113% · 40% 115%. 비중 = M/U ÷ 인터넷(같은 기준끼리).</p></details></section>';
+}
+const tbl = (head, rows) => '<div class="scroll"><table><thead><tr>' + head.map((x) => '<th>' + x + '</th>').join('') + '</tr></thead><tbody>' +
+  rows.map((r) => '<tr' + (r.sum ? ' class="sum"' : '') + '>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+const sumRow = (r) => Object.assign(r, { sum: true });
+function render() {
+  for (const k of ['wired-open', 'wired-recv', 'wireless-open', 'wireless-recv']) {
+    const f = files.filter((x) => x.kind + '-' + x.basis === k).sort((a, b) => (a.month < b.month ? 1 : -1));
+    const el = $('s-' + k);
+    el.classList.toggle('ok', f.length > 0);
+    el.textContent = C.KIND_LABEL[k] + (f.length ? ' ' + f.map((x) => f0(x.count) + '건').join('·') : '');
+    el.title = f.map((x) => x.name + ' (' + x.from + '~' + x.to + ')').join('\n');
+  }
+  if (!files.length && !VIEW) { $('empty').hidden = false; $('out').hidden = true; ['saveBtn', 'imgBtn', 'copyBtn'].forEach((b) => ($(b).disabled = true)); return; }
+  R = VIEW ? VIEW.report : C.compute(files, state.settings, { saved: state.saved });
+  const p = VIEW ? null : prevSnap(R.month);
+  const I = R.internet, M = R.mu, P = R.point, W = R.winter;
+  const d = (now, k) => (p && p[k] !== undefined ? '직전 ' + delta(now, p[k]) : '');
+  $('period').textContent = R.month + '-01 ~ ' + R.asOf + ' · 남은 영업일 ' + R.workdays + '일' + (p ? ' · 직전 보고 ' + p.asOf + ' 대비' : '');
+  const miss = [];
+  if (!R.have.wiredOpen) miss.push('유선 개통'); if (!R.have.wiredRecv) miss.push('유선 접수');
+  if (!R.have.wirelessOpen) miss.push('무선 개통'); if (!R.have.wirelessRecv) miss.push('무선 접수');
+
+  const inOpen0 = I.online.open + I.whole.open;
+  let h = VIEW ? '<div class="viewbar"><div><b>' + dayLabel(VIEW.date) + (VIEW.name ? ' · ' + esc(VIEW.name) : '') + ' 저장한 보고</b>를 보고 있어요 · 데이터 기준 ' + esc(VIEW.asOf) + ' · 저장 ' + esc(VIEW.savedAt) + '</div><button type="button" id="viewBack">' + (files.length ? '오늘 화면으로' : '닫기') + '</button></div>' : '';
+  h += '<p class="lead">인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen0) + '건 — 목표까지 하루 <b>' + f0(I.perDay) + '건</b> 더 필요해요</p>';
+  if (miss.length) h += '<p class="note" style="color:var(--red);margin:-8px 0 14px">아직 안 넣은 파일: ' + miss.join(' · ') + ' — 그 부분은 0으로 계산돼요.</p>';
+  // 이번 달 실개통 (도매 · 온라인 상부점, 취소 · 해지 제외)
+  const O = R.status.open;
+  const big3 = [['인터넷', 'KT_인터넷', O.total.internet, O.online.internet, O.whole.internet, 'inetOpen'], ['TV', 'KT_TV (추가단말 포함)', O.total.tv, O.online.tv, O.whole.tv, 'tvOpen'], ['TV 중 모든G', '모든G 비중 ' + pct(O.total.allgRate), O.total.allg, O.online.allg, O.whole.allg, 'allgOpen']];
+  h += '<section class="card wide real" style="--hue:#0e1726"><div class="ct"><h2>이번 달 실개통</h2><span class="goal">' + md(R.month + '-01') + ' ~ ' + md(R.asOf) + ' · 도매 · 온라인 상부점만 · 취소 · 해지 제외</span></div><div class="real3">' +
+    big3.map(([l, sub, t, on, wh, k]) => '<div><div class="rl">' + l + ' <small>' + sub + '</small></div><div class="rv num">' + f0(t) + '<span>건</span>' + (p && p[k] !== undefined ? ' <em>' + delta(t, p[k]) + '</em>' : '') + '</div><div class="rs">온라인 <b>' + f0(on) + '</b> · 도매 <b>' + f0(wh) + '</b></div></div>').join('') + '</div></section>';
+  h += '<div class="cards">';
+  const inOpen = I.online.open + I.whole.open, inWait = I.online.wait + I.whole.wait;
+    h += inetCard(I);
+  // TV 모든G: 이번 달 카드, 지난달은 접힌 표
+  const agRows = (a) => tbl(['', '기본', '추단', '업셀 기본', '업셀 추가'], [['개통', 'open'], ['대기', 'wait'], ['예상', 'expect'], ['합계', 'total']].map(([l, k]) => {
+    const r = [l].concat(['main', 'extra', 'upMain', 'upExtra'].map((x) => f0(a[x][k]))); return k === 'total' ? sumRow(r) : r; }));
+  const nextTier = (pt) => { const t = C.settingsOf(state.settings).allg.tiers.find(([q]) => q > pt); return t ? t : null; };
+  R.allg.slice().reverse().forEach((a, i) => {
+    const nt = nextTier(a.expectPt);
+    h += card({ hue: '#0a9b52', noPace: true, title: 'TV 모든G · ' + C.monthLabel(a.month) + ' 접수', goal: C.monthLabel(a.until) + ' 말까지 개통' + (a.fromSaved ? ' · 적은 건수' : ''), big: f1(a.expectPt), of: 'P 예상',
+      value: a.expectPt, target: nt ? nt[0] : a.expectPt, open: a.openPt,
+      stats: [['기본 개통', f0(a.main.open), p && p.allg && p.allg[a.month] ? '직전 ' + delta(a.main.open, p.allg[a.month].main) : ''], ['기본 대기', f0(a.main.wait), '× ' + pct(C.settingsOf(state.settings).rates.tv)], ['1P당', a.perPoint + '만원', '약 ' + won(a.pay)]],
+      need: nt ? nt[0] + 'P 넘으면 1P당 ' + nt[1] + '만원 → <b>' + f1(nt[0] - a.expectPt) + 'P</b> 더' : '<b>최고 구간</b>', needOk: !nt,
+      more: agRows(a) + '<p class="note">막대는 다음 단가 구간까지예요. 신규 기본 1P · 추가 0.5P, 업셀링 기본 0.5P · 추가 0.2P, 단독 제외.</p>' });
+  });
+  if (!R.allg.length) h += '<section class="card"><div class="ct"><h2>TV 모든G</h2></div><p class="note">유선 접수 파일을 넣으면 계산돼요.</p></section>';
+  h += pointCard(P);
+  h += muCard(M);
+  // 동절기
+  const gl = W.goals, s = W.sum;
+  const meter = (l, v, show, goal, min, grade, unit) => '<div class="meter card ' + (grade >= 20 ? 'st-good' : grade >= 10 ? 'st-warn' : 'st-bad') + '" style="border:0;box-shadow:none;padding:0;background:none"><div class="l">' + l + '<span class="pay p' + grade + '">' + grade + '%</span></div><div class="v num">' + show + '</div>' +
+    track(v, v, goal) + '<div class="g">목표 ' + unit(goal) + ' · 최소 ' + unit(min) + '</div></div>';
+  h += '<section class="card wide" style="--hue:#c2185b"><div class="ct"><h2>동절기 동력유지</h2><span class="goal">' + W.months.map((m) => C.monthLabel(m.month)).join('~') + ' 접수 · 목표 20% / 최소 10% 지급</span></div><div class="meters">' +
+    meter('인터넷', s.internet, f0(s.internet) + '건', gl.internet[0], gl.internet[1], W.grade.internet, (x) => f0(x)) +
+    meter('에센스(1G) 비중', s.g1Rate, pct(s.g1Rate), gl.g1[0], gl.g1[1], W.grade.g1, pct) +
+    meter('TV', s.tv, f0(s.tv) + '건', gl.tv[0], gl.tv[1], W.grade.tv, (x) => f0(x)) +
+    meter('모든G 비중', s.allgRate, pct(s.allgRate), gl.allg[0], gl.allg[1], W.grade.allg, pct) + '</div>' +
+    '<details class="more"><summary>달별로 보기</summary>' + tbl(['', '인터넷', '1G', '에센스(1G) 비중', 'TV', '모든G', '모든G 비중'],
+      W.months.map((m) => m.missing ? [C.monthLabel(m.month), '—', '—', '—', '—', '—', '파일 없음'] : [C.monthLabel(m.month) + (m.fromSaved ? ' (적은 건수)' : ''), f0(m.internet), f0(m.g1), pct(m.g1Rate), f0(m.tv), f0(m.allg), pct(m.allgRate)])
+        .concat([sumRow(['합산', f0(s.internet), f0(s.g1), pct(s.g1Rate), f0(s.tv), f0(s.allg), pct(s.allgRate)])])) +
+    '<p class="note">가번(가입번호)이 생성된 접수 건 — 취소됐어도 가번이 있으면 넣고, 보류 · 가번 없는 취소 · 해지(철회)는 뺐어요. 지난달 파일이 없으면 설정에 적은 건수를 써요. 제휴카드는 고객목록에 없어서 빠졌어요.</p></details></section>';
+  // 개통 · 가설 현황
+  const st = (o) => ['online', 'whole', 'total'].map((k) => { const r = [{ online: '온라인', whole: '도매', total: '합계' }[k], f0(o[k].internet), f0(o[k].tv), f0(o[k].allg), f0(o[k].main), f0(o[k].extra), pct(o[k].bundle)]; return k === 'total' ? sumRow(r) : r; });
+  const sh = ['', '인터넷', 'TV', '모든G', '메인TV', '추단', '번들율'];
+  h += '<section class="card wide" style="--hue:#455a64"><div class="ct"><h2>개통 · 가설 현황</h2><span class="goal">번들율 = 메인TV ÷ 인터넷</span></div>' +
+    '<div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div><p class="note"><b>개통</b></p>' + tbl(sh, st(R.status.open)) + '</div><div><p class="note"><b>가설 (접수완료)</b></p>' + tbl(sh, st(R.status.wait)) + '</div></div></section>';
+  h += '</div>';
+  $('out').innerHTML = h;
+  const small = [...$('out').querySelectorAll('.cards > .card:not(.wide):not(.inet):not(.w2)')];
+  const last = small[small.length - 1];
+  const slots = small.length + $('out').querySelectorAll('.card.inet, .card.w2').length * 2;   // 인터넷 · Point 카드는 두 칸
+  if (last) { if (slots % 3 === 2) last.classList.add('s3'); if (slots % 3 === 1) last.classList.add('s3b'); if (small.length % 2 === 1) last.classList.add('s2'); }
+  $('empty').hidden = true; $('out').hidden = false;
+  $('saveBtn').disabled = !canWrite || !!VIEW; $('imgBtn').disabled = false; $('copyBtn').disabled = false;
+  $('saveBtn').textContent = '오늘 보고 저장 (' + ymd().slice(5).replace('-', '/') + ')';
+  if ($('viewBack')) $('viewBack').addEventListener('click', () => { VIEW = null; render(); });
+}
+
+// ───── 테마: 시안 1 '선명' (사용자 선택 2026-12-04) ─────
+document.documentElement.setAttribute('data-skin', 'bold');
+
+
+// ───── 정책 팝업 (정책을 모르는 분께 설명용: 정책표 + 지금 우리 위치) ─────
+function policyPoint() {
+  const S2 = C.settingsOf(state.settings).point, e = R ? R.point.expect : null, tiers = [];
+  for (let t = S2.step; t <= S2.max; t += S2.step) tiers.push(t);
+  const rows = []; for (let i = 0; i < tiers.length; i += 5) rows.push(tiers.slice(i, i + 5));
+  const cell = (t) => { const c = e && t === e.tier ? 'now' : e && t === e.next ? 'next' : ''; return '<td class="' + c + '"><b>' + f0(t) + ' Point</b><span>' + f0(t) + ' 만원</span>' + (c === 'now' ? '<em>지금</em>' : c === 'next' ? '<em>다음 +' + f0(e.gap) + 'P</em>' : '') + '</td>'; };
+  return '<h2>매출UP 정책 — 그레이드 구간</h2>' +
+    '<h3>상품별 Point</h3><div class="scroll"><table class="pol"><thead><tr><th rowspan="2">상품 구분</th><th colspan="2">TV</th><th colspan="2">M/U</th></tr><tr><th>기본단말</th><th>추가단말</th><th>M</th><th>U</th></tr></thead>' +
+    '<tbody><tr><th>Point</th><td><b>' + S2.tvMain + 'P</b></td><td><b>' + S2.tvExtra + 'P</b></td><td><b>' + S2.mu + 'P</b></td><td><b>' + S2.mu + 'P</b></td></tr></tbody></table></div>' +
+    '<h3>Point 합산 구간 → 지급금액 (VAT 포함)</h3><div class="scroll"><table class="pol grid"><tbody>' + rows.map((r) => '<tr>' + r.map(cell).join('') + (r.length < 5 ? '<td class="empty" colspan="' + (5 - r.length) + '"></td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
+    '<ul class="polnote"><li>TV 기본단말 1건 = 2P, 추가단말 1건 = 1P, M/U 1건 = 2P를 모두 더한 Point로 구간을 정해요.</li><li>500 Point마다 구간이 올라가고, 구간 숫자만큼 만원을 받아요. (예: 2,000 Point → 2,000만원, 최대 12,000 Point)</li></ul>' +
+    (e ? '<div class="polnow">지금(개통예상) <b>' + f0(e.pt) + 'P</b> → <b>' + f0(e.tier) + 'P 구간 · ' + f0(e.pay) + '만원</b>' + (e.next === null ? ' (최고 구간)' : ' · 다음 ' + f0(e.next) + 'P까지 <b class="r">' + f0(e.gap) + 'P</b> (TV 기본·M/U ' + f0(e.by2P) + '건 또는 추가단말 ' + f0(e.by1P) + '건)') + '</div>' : '');
+}
+function policyMU() {
+  const S2 = C.settingsOf(state.settings).mu, e = R ? R.mu.ladderExpect : null;
+  const pay = (n) => (n < S2.min ? 0 : S2.base + Math.floor((Math.min(n, S2.max) - S2.min) / S2.step) * S2.inc);
+  // 우리 위치 근처 구간 (앞 2 · 지금 · 뒤 2)
+  let near = '';
+  if (e) {
+    const cur = e.tier || S2.min, list = [];
+    for (let t = Math.max(S2.min, cur - 2 * S2.step); t <= Math.min(S2.max, cur + 2 * S2.step); t += S2.step) list.push(t);
+    near = '<h3>우리 위치 근처 구간</h3><div class="scroll"><table class="pol"><thead><tr><th>M/U 건수</th><th>지급금액</th><th>× 가중치 ' + e.weight + '%</th><th></th></tr></thead><tbody>' +
+      list.map((t) => { const c = t === e.tier ? 'now' : t === e.next ? 'next' : ''; return '<tr class="' + c + '"><td>' + f0(t) + (t >= S2.max ? '건 이상' : ' ~ ' + f0(t + S2.step - 1) + '건') + '</td><td>' + f0(pay(t)) + '만원</td><td><b>' + f0(Math.round(pay(t) * e.weight / 100)) + '만원</b></td><td>' + (c === 'now' ? '<em>지금 ' + f0(e.n) + '건</em>' : c === 'next' ? '<em>+' + f0(e.gap) + '건</em>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  return '<h2>M/U 정책 — 그레이드 구간</h2>' +
+    '<h3>구간별 지급금액 (VAT 포함)</h3><div class="scroll"><table class="pol"><thead><tr><th>M(U) 구간</th><th>' + f0(S2.min) + '건~</th><th>' + S2.step + '건 구간마다</th><th>~' + f0(S2.max) + '건</th><th>' + f0(S2.max) + '건~</th></tr></thead>' +
+    '<tbody><tr><th>지급금액</th><td><b>' + f0(S2.base) + '만원</b></td><td><b>' + f0(S2.inc) + '만원씩 증액</b></td><td><b>' + f0(pay(S2.max - 1)) + '만원</b></td><td><b>' + f0(pay(S2.max)) + '만원</b></td></tr></tbody></table></div>' +
+    '<h3>인터넷 대비 M/U 비중 → 가중치 (지급금액에 곱해요)</h3><div class="scroll"><table class="pol"><thead><tr><th>비중</th>' + S2.weights.map(([p0]) => '<th>' + p0 + '%</th>').join('') + '</tr></thead>' +
+    '<tbody><tr><th>가중치</th>' + S2.weights.map(([p0, w]) => '<td class="' + (e && e.weight === w ? 'now' : '') + '"><b>× ' + w + '%</b>' + (e && e.weight === w ? '<em>지금 ' + pct(e.share) + '</em>' : '') + '</td>').join('') + '</tr></tbody></table></div>' +
+    '<ul class="polnote"><li>최소 ' + f0(S2.min) + '건부터 최대 ' + f0(S2.max) + '건까지 지급해요.</li><li>구간별 ' + S2.step + '건 이상 늘 때마다 ' + f0(S2.inc) + '만원씩 늘어난 정액을 받아요.</li>' +
+    '<li>예) 101~149건 = ' + f0(pay(101)) + '만원 / 150~199건 = ' + f0(pay(150)) + '만원 / 200~249건 = ' + f0(pay(200)) + '만원</li><li>비중 = M/U 건수 ÷ 인터넷 건수 (개통예상끼리 비교해요)</li></ul>' + near +
+    (e ? '<div class="polnow">지금(개통예상) <b>' + f0(e.n) + '건</b> → <b>' + (e.tier ? f0(e.tier) + '건 구간 ' + f0(e.pay) + '만원 × ' + e.weight + '% = ' + f0(e.payW) + '만원' : '아직 ' + f0(S2.min) + '건 전') + '</b>' + (e.next === null ? '' : ' · 다음 ' + f0(e.next) + '건까지 <b class="r">' + f0(e.gap) + '건</b>') + '</div>' : '');
+}
+function openPolicy(kind) {
+  let box = $('polBox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'polBox'; box.className = 'polbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.innerHTML = '<div class="polpanel"><button class="polx" type="button" aria-label="닫기">닫기</button><div id="polBody"></div></div>';
+    document.body.appendChild(box);
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.classList.contains('polx')) box.hidden = true; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) box.hidden = true; });
+  }
+  $('polBody').innerHTML = kind === 'mu' ? policyMU() : policyPoint();
+  box.hidden = false; box.querySelector('.polx').focus();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.polbtn'); if (b) openPolicy(b.dataset.pol); });
+
+// ───── 저장 · 이미지 · 문구 ─────
+$('saveBtn').addEventListener('click', async () => {
+  if (!R) return;
+  const s = C.snapshot(R); s.savedAt = new Date().toLocaleString('ko-KR');
+  state.history.push(s);
+  if (state.history.length > 120) state.history = state.history.slice(-120);
+  for (const [m, v] of Object.entries(s.allg)) state.saved[m] = Object.assign(state.saved[m] || {}, { allg: v });
+  for (const [m, v] of Object.entries(s.winter)) state.saved[m] = Object.assign(state.saved[m] || {}, { winter: v });
+  try { await persist(); await saveReport(false); }
+  catch (e) { msg('저장하지 못했어요: ' + (e.message || e.code || e), true); }
+  renderHistory(); renderSettings();
+});
+// ───── 보고 이미지 (캔버스에 직접 그림 — 화면 캡처 도구 없이) ─────
+const IC = { navy: '#0e1726', bg: '#eef1f6', card: '#ffffff', ink: '#0e1726', soft: '#5a6474', line: '#dde3ec', blue: '#1f5fff', good: '#0a9b52', warn: '#e08a00', bad: '#e0352b', goodbg: '#e3f6ea', warnbg: '#fff1d6', badbg: '#fde4e1', track: '#e4e9f1' };
+const FONT = (w, px, num) => w + ' ' + px + 'px ' + (num ? '"Space Grotesk",' : '') + '"Noto Sans KR",sans-serif';
+function drawReport() {
+  const W = 1200, PAD = 40, GAP = 20, CW = (W - PAD * 2 - GAP) / 2, CH = 270;
+  const I = R.internet, M = R.mu, P = R.point, Wn = R.winter;
+  const inOpen = I.online.open + I.whole.open;
+  const stOf = (open, target) => status(open, target);
+  const real = (t, unit, open, target, expect, series, n) => ({ real: true, t, unit, open, target, expect, series, n, st: stOf(open, target) });
+  const cards = [
+    { mu: true, st: stOf(M.open, M.target) },
+  ];
+  const tiers = C.settingsOf(state.settings).allg.tiers;
+  R.allg.slice().reverse().forEach((a) => {
+    const nt = tiers.find(([q]) => q > a.expectPt);
+    cards.push({ t: 'TV 모든G · ' + C.monthLabel(a.month) + ' 접수', g: C.monthLabel(a.until) + ' 말까지 개통', big: f1(a.expectPt), of: 'P 예상', v: a.expectPt, tg: nt ? nt[0] : a.expectPt, o: a.openPt, st: '', noPace: true,
+      s: [['기본 개통', f0(a.main.open)], ['기본 대기', f0(a.main.wait)], ['1P당', a.perPoint + '만원']],
+      n: nt ? [[nt[0] + 'P 넘으면 1P당 ' + nt[1] + '만원 → '], [f1(nt[0] - a.expectPt) + 'P', 1], [' 더']] : [['최고 구간', 1]] });
+  });
+  const CHR = 340, IH = 400, PH = 330, rowsY = [];
+  { const realH0 = 150; let yy = 200 + realH0 + IH + GAP + PH + GAP; for (let i = 0; i < cards.length; i += 2) { rowsY.push(yy); yy += ((cards[i].real || cards[i].mu || (cards[i + 1] && (cards[i + 1].real || cards[i + 1].mu))) ? CHR : CH) + GAP; } rowsY.push(yy); }
+  const realH = 150, top = 200 + realH, winterH = 210;
+  const H = rowsY[rowsY.length - 1] + winterH + 70;
+  const cv = document.createElement('canvas'); const SC = 2;
+  cv.width = W * SC; cv.height = H * SC;
+  const x = cv.getContext('2d'); x.scale(SC, SC); x.textBaseline = 'alphabetic';
+  const rr = (X, Y, w, h, r, fill) => { x.beginPath(); x.roundRect(X, Y, w, h, r); x.fillStyle = fill; x.fill(); };
+  const text = (t, X, Y, f, c, align) => { x.font = f; x.fillStyle = c; x.textAlign = align || 'left'; x.fillText(t, X, Y); return x.measureText(t).width; };
+  const stc = (st) => ({ good: [IC.good, IC.goodbg, '순항'], warn: [IC.warn, IC.warnbg, '주의'], bad: [IC.bad, IC.badbg, '부족'] }[st] || [IC.blue, '#e8eefc', '']);
+  function bar(X, Y, w, h, open, val, tg, col, pace) {
+    rr(X, Y, w, h, 6, IC.track);
+    const fw = (v) => (tg ? Math.min(1, v / tg) : 0) * w;
+    if (fw(val) > 0) { x.save(); x.beginPath(); x.roundRect(X, Y, fw(val), h, 6); x.clip(); x.fillStyle = col; x.globalAlpha = .3; x.fillRect(X, Y, fw(val), h); x.globalAlpha = .55; x.lineWidth = 5; x.strokeStyle = col;
+      for (let i = -h; i < fw(val); i += 12) { x.beginPath(); x.moveTo(X + i, Y + h); x.lineTo(X + i + h, Y); x.stroke(); } x.restore(); }
+    if (fw(open) > 0) rr(X, Y, Math.max(fw(open), 6), h, 6, col);
+    if (pace) { const px = X + R.pace * w; x.fillStyle = IC.ink; x.fillRect(px - 1.5, Y - 6, 3, h + 12); text('오늘 진도 ' + Math.round(R.pace * 100) + '%', px, Y - 10, FONT(500, 13), IC.soft, 'center'); }
+  }
+  function drawMU(X, Y, CW1, col, bg, lab) {
+    const e = M.ladderExpect, o = M.ladderOpen, S2 = C.settingsOf(state.settings).mu;
+    rr(X, Y, CW1, CHR, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CW1, CHR, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CW1, 6); x.restore();
+    const L = X + 24, Rt = X + CW1 - 24, w = CW1 - 48;
+    text('M/U 그레이드', L, Y + 42, FONT(700, 21), IC.ink); text('목표 구간 ' + f0(M.target) + '건', Rt, Y + 42, FONT(400, 16), IC.soft, 'right');
+    text('지금 구간', L, Y + 74, FONT(400, 14), IC.soft);
+    const w1 = text(e.tier ? f0(e.tier) + '건' : '—', L, Y + 112, FONT(700, 38, 1), IC.ink); text('→', L + w1 + 12, Y + 106, FONT(400, 24), IC.soft);
+    const x2 = L + w1 + 46; text('지급금액', x2, Y + 74, FONT(400, 14), IC.soft);
+    const w2 = text(f0(e.payW), x2, Y + 112, FONT(700, 38, 1), col); text('만원', x2 + w2 + 4, Y + 112, FONT(700, 20), col);
+    text((e.pay ? f0(e.pay) + '만원 × 가중치 ' + e.weight + '%' : '100건부터 지급') + ' · 개통예상 ' + f0(M.total) + '건 기준', L, Y + 138, FONT(400, 14), IC.soft);
+    if (e.next !== null) {
+      rr(L, Y + 152, w, 78, 12, IC.bg);
+      text(e.tier ? f0(e.tier) + '건' : '0건', L + 14, Y + 174, FONT(400, 14), IC.soft); text('다음 ' + f0(e.next) + '건 · ' + f0(e.nextPay) + '만원', Rt - 14, Y + 174, FONT(700, 14), IC.ink, 'right');
+      const fr = e.n < S2.min ? e.n / S2.min : (e.n - e.tier) / S2.step;
+      rr(L + 14, Y + 184, w - 28, 14, 7, IC.track); rr(L + 14, Y + 184, Math.max(14, (w - 28) * fr), 14, 7, col);
+      let nx = L + 14; nx += text('다음 구간까지 ', nx, Y + 220, FONT(400, 16), IC.ink); nx += text(f0(e.gap) + '건', nx, Y + 221, FONT(700, 22, 1), IC.bad); text(' 남았어요', nx, Y + 220, FONT(400, 16), IC.ink);
+    } else text('최고 구간이에요', L, Y + 190, FONT(700, 18), col);
+    let nx = L; nx += text('인터넷 대비 비중 ', nx, Y + 262, FONT(400, 15), IC.soft); nx += text(pct(e.share), nx, Y + 263, FONT(700, 20, 1), IC.ink);
+    text('가중치 ' + e.weight + '%' + (e.nextWeight ? ' · ' + e.nextWeight.pct + '%까지 ' + f0(e.nextWeight.need) + '건' : ' (최고)'), Rt, Y + 262, FONT(700, 15), col, 'right');
+    text('실개통 ' + f0(M.open) + ' · 대기 ' + f0(M.wait) + ' × ' + pct(M.rate) + ' = +' + f0(M.expect), L, Y + 292, FONT(400, 14), IC.ink);
+    text('실개통만: ' + f0(o.n) + '건 → ' + (o.tier ? f0(o.tier) + '건 구간 ' + f0(o.payW) + '만원' : '100건 전') + (o.next === null ? '' : ' · 다음까지 ' + f0(o.gap) + '건'), L, Y + 318, FONT(400, 13), IC.soft);
+  }
+  function drawReal(c, X, Y, CW1, col, bg, lab) {
+    rr(X, Y, CW1, CHR, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CW1, CHR, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CW1, 6); x.restore();
+    const L = X + 24, Rt = X + CW1 - 24, u = c.unit;
+    text(c.t, L, Y + 42, FONT(700, 21), IC.ink); text('목표 ' + f0(c.target) + u, Rt, Y + 42, FONT(400, 16), IC.soft, 'right');
+    const bw = text(f0(c.expect), L, Y + 102, FONT(700, 54, 1), IC.ink); text('/ ' + f0(c.target) + u + ' 개통예상', L + bw + 10, Y + 102, FONT(400, 18), IC.soft);
+    const badge = lab + ' ' + rate100(c.expect, c.target) + '%'; x.font = FONT(700, 20, 1); const tw = x.measureText(badge).width;
+    rr(Rt - tw - 24, Y + 70, tw + 24, 38, 8, bg); text(badge, Rt - 12, Y + 96, FONT(700, 20, 1), col, 'right');
+    // 그래프: 누적 실개통(크게) + 오늘 자리 가설 예상 빗금 기둥 + 목표 페이스
+    const days = R.daily.days, N = days.length, tot = days.filter((d) => d.wd).length || 1;
+    let w = 0; const paceL = days.map((d) => { if (d.wd) w++; return c.target * w / tot; });
+    const cm = []; let acc = 0; for (const d of days) { if (d.date > R.asOf) break; acc += (c.series && c.series[d.date]) || 0; cm.push(acc); }
+    const now = cm.length ? cm[cm.length - 1] : 0;
+    const gx0 = L, gx1 = Rt - 84, gy0 = Y + 140, gy1 = Y + 240, max = Math.max(c.target, c.expect, now) * 1.06;
+    const px = (k) => gx0 + k / (N - 1) * (gx1 - gx0), py = (v) => gy1 - v / max * (gy1 - gy0);
+    x.strokeStyle = IC.line; x.lineWidth = 1; x.setLineDash([]); x.beginPath(); x.moveTo(gx0, gy1); x.lineTo(gx1, gy1); x.stroke();
+    x.strokeStyle = IC.soft; x.lineWidth = 1.5; x.setLineDash([5, 5]); x.beginPath(); paceL.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v)))); x.stroke(); x.setLineDash([]);
+    text('목표 ' + f0(c.target), gx1 + 8, py(c.target) + 5, FONT(400, 14), IC.soft);
+    const k0 = cm.length - 1;
+    if (k0 >= 0) {
+      const xi = px(k0), lx = Math.min(xi, gx1 - 110);
+      // 가설 예상 기둥
+      const top = py(c.expect), hh = Math.max(0, py(now) - top);
+      x.save(); x.beginPath(); x.rect(xi - 9, top, 18, hh); x.clip(); x.globalAlpha = .45; x.strokeStyle = col; x.lineWidth = 4;
+      for (let t = -30; t < hh + 30; t += 8) { x.beginPath(); x.moveTo(xi - 12, top + t); x.lineTo(xi + 12, top + t - 24); x.stroke(); } x.restore();
+      x.strokeStyle = col; x.lineWidth = 1; x.setLineDash([3, 3]); x.strokeRect(xi - 9, top, 18, hh); x.setLineDash([]);
+      text('예상 ' + f0(c.expect), lx + 16, Math.min(top + 5, py(now) - 22), FONT(500, 14), IC.soft);
+      // 누적 실개통
+      x.beginPath(); x.moveTo(px(0), py(0)); cm.forEach((v, k) => x.lineTo(px(k), py(v))); x.lineTo(xi, py(0)); x.closePath(); x.globalAlpha = .2; x.fillStyle = col; x.fill(); x.globalAlpha = 1;
+      x.strokeStyle = col; x.lineWidth = 5; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); cm.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v)))); x.stroke();
+      x.beginPath(); x.arc(xi, py(now), 7, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke();
+      text('실개통 ' + f0(now), lx + 16, py(now) + 7, FONT(700, 19, 1), col);
+      text('오늘', xi, gy1 + 18, FONT(500, 13), IC.ink, 'center');
+    }
+    text('1일', gx0, gy1 + 18, FONT(400, 13), IC.soft); text(N + '일', gx1, gy1 + 18, FONT(400, 13), IC.soft, 'right');
+    // 실개통 진도 · 필요(예상 기준)
+    const pt = Math.round(c.target * R.pace), diff = c.open - pt;
+    let nx = L; nx += text('실개통 ', nx, Y + 284, FONT(400, 16), IC.ink); nx += text(f0(c.open) + u, nx, Y + 284, FONT(700, 20, 1), IC.ink);
+    nx += text('  ·  ', nx, Y + 284, FONT(400, 16), IC.soft);
+    nx += text((diff >= 0 ? '+' : '−') + f0(Math.abs(diff)) + u, nx, Y + 284, FONT(700, 18, 1), diff >= 0 ? IC.blue : IC.bad);
+    text(diff >= 0 ? ' 진도보다 앞섬' : ' 진도보다 뒤짐', nx, Y + 284, FONT(400, 16), IC.ink);
+    rr(L, Y + 296, CW1 - 48, 32, 8, IC.bg); let mx = L + 12;
+    c.n.forEach(([t, b]) => { mx += text(t, mx, Y + 318, FONT(b ? 700 : 400, b ? 18 : 16), b ? col : IC.ink); });
+  }
+  // 바탕 · 머리
+  x.fillStyle = IC.bg; x.fillRect(0, 0, W, H);
+  x.fillStyle = IC.navy; x.fillRect(0, 0, W, 130);
+  text('KT 그레이드 달성률', PAD, 66, FONT(800, 38), '#fff');
+  text(R.month + '-01 ~ ' + R.asOf + '  ·  남은 영업일 ' + R.workdays + '일', PAD, 102, FONT(400, 19), '#b9c3d3');
+  let lx = PAD; const ly = 172;
+  [['인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen) + '건 — 목표까지 하루 ', IC.ink], [f0(I.perDay) + '건', IC.bad], [' 더 필요해요', IC.ink]]
+    .forEach(([t, c]) => { lx += text(t, lx, ly, FONT(800, 26), c); });
+  // 이번 달 실개통
+  { const O = R.status.open, Y0 = 196, w3 = (W - PAD * 2 - 48) / 3;
+    rr(PAD, Y0, W - PAD * 2, realH - 16, 14, IC.card);
+    text('이번 달 실개통', PAD + 24, Y0 + 36, FONT(700, 20), IC.ink);
+    text('도매 · 온라인 상부점만 · 취소 · 해지 제외', W - PAD - 24, Y0 + 36, FONT(400, 15), IC.soft, 'right');
+    [['인터넷', O.total.internet, O.online.internet, O.whole.internet], ['TV', O.total.tv, O.online.tv, O.whole.tv], ['TV 중 모든G (' + pct(O.total.allgRate) + ')', O.total.allg, O.online.allg, O.whole.allg]].forEach(([l, t, on, wh], k) => {
+      const X = PAD + 24 + k * w3; x.fillStyle = k === 2 ? IC.good : IC.blue; x.fillRect(X, Y0 + 52, 4, 72);
+      text(l, X + 14, Y0 + 68, FONT(700, 15), IC.soft);
+      const bw = text(f0(t), X + 14, Y0 + 108, FONT(700, 40, 1), IC.ink); text('건', X + 18 + bw, Y0 + 108, FONT(400, 17), IC.soft);
+      text('온라인 ' + f0(on) + ' · 도매 ' + f0(wh), X + 14, Y0 + 128, FONT(400, 14), IC.soft);
+    }); }
+  // KT 인터넷 (온라인 + 도매 쌓아서 한 그래프)
+  { const Y = 200 + 150, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col, bg, lab] = stc(stOf(inOpen, I.target));
+    rr(X, Y, CWs, IH, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CWs, IH, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CWs, 6); x.restore();
+    text('KT 인터넷 (온라인 + 도매)', L, Y + 42, FONT(700, 21), IC.ink); text('목표 ' + f0(I.target) + '건', Rt, Y + 42, FONT(400, 16), IC.soft, 'right');
+    const bw = text(f0(I.total), L, Y + 102, FONT(700, 54, 1), IC.ink); text('/ ' + f0(I.target) + '건 개통예상', L + bw + 10, Y + 102, FONT(400, 18), IC.soft);
+    const badge = lab + ' ' + rate100(I.total, I.target) + '%'; x.font = FONT(700, 20, 1); const tw = x.measureText(badge).width;
+    rr(Rt - tw - 24, Y + 70, tw + 24, 38, 8, bg); text(badge, Rt - 12, Y + 96, FONT(700, 20, 1), col, 'right');
+    // 오른쪽 표
+    const tx = X + CWs - 24 - 360, cols = [tx, tx + 110, tx + 175, tx + 245, tx + 360];
+    const trow = (yy, cells, bold, c0) => cells.forEach((t, k) => text(t, k ? cols[k] : cols[0] + (c0 ? 16 : 0), yy, FONT(bold || k === 4 ? 700 : 400, 15, k > 0), k === 0 && c0 ? IC.ink : IC.ink, k ? 'right' : 'left'));
+    trow(Y + 140, ['', '실개통', '가설', '예상', '개통예상']);
+    [['온라인', 'online'], ['도매', 'whole']].forEach(([n, k], r) => { const yy = Y + 168 + r * 28; x.fillStyle = HUE[k]; x.fillRect(tx, yy - 11, 11, 11); trow(yy, [n, f0(I[k].open), f0(I[k].wait), f0(I[k].expect), f0(I[k].total)], 0, 1); });
+    x.strokeStyle = IC.ink; x.lineWidth = 1; x.beginPath(); x.moveTo(tx, Y + 210); x.lineTo(cols[4], Y + 210); x.stroke();
+    trow(Y + 230, ['합계', f0(inOpen), f0(I.online.wait + I.whole.wait), f0(I.online.expect + I.whole.expect), f0(I.total)], 1);
+    const pt = Math.round(I.target * R.pace), diff = inOpen - pt;
+    let nx = tx; nx += text('실개통 ' + f0(inOpen) + '건  ·  ', nx, Y + 272, FONT(400, 15), IC.ink);
+    nx += text((diff >= 0 ? '+' : '−') + f0(Math.abs(diff)) + '건', nx, Y + 272, FONT(700, 16, 1), diff >= 0 ? IC.blue : IC.bad); text(diff >= 0 ? ' 진도보다 앞섬' : ' 진도보다 뒤짐', nx, Y + 272, FONT(400, 15), IC.ink);
+    rr(tx, Y + 286, 360, 34, 8, IC.bg); let mx = tx + 12;
+    (I.need ? [['목표까지 '], [f0(I.need) + '건', 1], [' · 하루 '], [f0(I.perDay) + '건', 1]] : [['목표 달성', 1]]).forEach(([t, b]) => { mx += text(t, mx, Y + 309, FONT(b ? 700 : 400, b ? 18 : 16), b ? col : IC.ink); });
+    // 그래프 (왼쪽)
+    const days = R.daily.days, N = days.length, totd = days.filter((d) => d.wd).length || 1;
+    let w = 0; const pace = days.map((d) => { if (d.wd) w++; return I.target * w / totd; });
+    const cumx = (sr) => { const o = []; let a = 0; for (const d of days) { if (d.date > R.asOf) break; a += (sr && sr[d.date]) || 0; o.push(a); } return o; };
+    const cw = cumx(R.daily.whole), co = cumx(R.daily.online), ctt = cw.map((v, k) => v + (co[k] || 0)), now = ctt.length ? ctt[ctt.length - 1] : 0, k0 = ctt.length - 1;
+    const gx0 = L, gx1 = tx - 170, gy0 = Y + 130, gy1 = Y + 370, max = Math.max(I.target, I.total) * 1.06;
+    const px = (k) => gx0 + k / (N - 1) * (gx1 - gx0), py = (v) => gy1 - v / max * (gy1 - gy0);
+    x.strokeStyle = IC.line; x.lineWidth = 1; x.beginPath(); x.moveTo(gx0, gy1); x.lineTo(gx1, gy1); x.stroke();
+    x.strokeStyle = IC.soft; x.lineWidth = 1.5; x.setLineDash([5, 5]); x.beginPath(); pace.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v)))); x.stroke(); x.setLineDash([]);
+    if (k0 >= 0) {
+      const xi = px(k0);
+      x.globalAlpha = .75; x.fillStyle = HUE.whole; x.beginPath(); x.moveTo(px(0), py(0)); cw.forEach((v, k) => x.lineTo(px(k), py(v))); x.lineTo(xi, py(0)); x.closePath(); x.fill();
+      x.fillStyle = HUE.online; x.beginPath(); cw.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v)))); for (let k = k0; k >= 0; k--) x.lineTo(px(k), py(ctt[k])); x.closePath(); x.fill(); x.globalAlpha = 1;
+      x.strokeStyle = IC.ink; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); ctt.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v)))); x.stroke();
+      const eW = I.whole.total - I.whole.open, eO = I.online.total - I.online.open;
+      const hatch = (y0, y1, c) => { const hh = Math.max(0, y1 - y0); x.save(); x.beginPath(); x.rect(xi - 9, y0, 18, hh); x.clip(); x.globalAlpha = .5; x.strokeStyle = c; x.lineWidth = 4; for (let t = -30; t < hh + 30; t += 8) { x.beginPath(); x.moveTo(xi - 12, y0 + t); x.lineTo(xi + 12, y0 + t - 24); x.stroke(); } x.restore(); x.strokeStyle = c; x.lineWidth = 1; x.setLineDash([3, 3]); x.strokeRect(xi - 9, y0, 18, hh); x.setLineDash([]); };
+      hatch(py(now + eW), py(now), HUE.whole); hatch(py(now + eW + eO), py(now + eW), HUE.online);
+      x.beginPath(); x.arc(xi, py(now), 6, 0, 7); x.fillStyle = IC.ink; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke();
+      text('오늘', xi, gy1 + 18, FONT(500, 13), IC.ink, 'center');
+    }
+    const R0 = gx1 + 12, labs = [{ y: py(I.target) + 5, n: 1, d: (yy) => text('목표 ' + f0(I.target), R0, yy, FONT(400, 14), IC.soft) },
+      { y: py(I.total) + 5, n: 2, d: (yy) => { text('개통예상 ' + f0(I.total), R0, yy, FONT(700, 15), IC.soft); text('온라인 ' + f0(I.online.total) + ' · 도매 ' + f0(I.whole.total), R0, yy + 18, FONT(400, 13), IC.soft); } },
+      { y: py(now) + 6, n: 2, d: (yy) => { text('실개통 ' + f0(now), R0, yy, FONT(700, 20, 1), IC.ink); const ww = text('온라인 ' + f0(I.online.open), R0, yy + 20, FONT(700, 14), HUE.online); text('  도매 ' + f0(I.whole.open), R0 + ww, yy + 20, FONT(700, 14), HUE.whole); } }];
+    labs.sort((a, b) => a.y - b.y); let last = -99;
+    for (const l of labs) { const yy = Math.max(l.y, last + 22); last = yy + (l.n - 1) * 20; l.d(yy); }
+    text('1일', gx0, gy1 + 18, FONT(400, 13), IC.soft); text(N + '일', gx1, gy1 + 18, FONT(400, 13), IC.soft, 'right');
+  }
+  // 매출UP Point: 지금 구간 · 지급금액 크게, 다음 구간까지 막대 + 건수 두 개, 오른쪽 표
+  { const Y = 200 + 150 + IH + GAP, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col] = stc(stOf(P.openPt, P.target)), e = P.expect, o = P.open;
+    rr(X, Y, CWs, PH, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CWs, PH, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CWs, 6); x.restore();
+    text('매출UP Point', L, Y + 42, FONT(700, 21), IC.ink); text('TV 기본 2P · 추가 1P · M/U 2P', Rt, Y + 42, FONT(400, 15), IC.soft, 'right');
+    const half = (CWs - 48 - 40) / 2;
+    text('지금 구간', L, Y + 76, FONT(400, 15), IC.soft);
+    const w1 = text(f0(e.tier) + 'P', L, Y + 118, FONT(700, 42, 1), IC.ink);
+    text('→', L + w1 + 14, Y + 112, FONT(400, 26), IC.soft);
+    const x2 = L + w1 + 52; text('지급금액', x2, Y + 76, FONT(400, 15), IC.soft);
+    const w2 = text(f0(e.pay), x2, Y + 118, FONT(700, 42, 1), col); text('만원', x2 + w2 + 4, Y + 118, FONT(700, 22), col);
+    text('개통예상 ' + f0(P.expectPt) + 'P 기준 · VAT 포함', L, Y + 144, FONT(400, 14), IC.soft);
+    if (e.next !== null) {
+      rr(L, Y + 158, half, 82, 12, IC.bg);
+      text(f0(e.tier) + 'P', L + 14, Y + 180, FONT(400, 14), IC.soft); text('다음 ' + f0(e.next) + 'P · ' + f0(e.nextPay) + '만원', L + half - 14, Y + 180, FONT(700, 14), IC.ink, 'right');
+      rr(L + 14, Y + 190, half - 28, 14, 7, IC.track); rr(L + 14, Y + 190, Math.max(14, (half - 28) * (e.pt - e.tier) / P.step), 14, 7, col);
+      let nx = L + 14; nx += text('다음 구간까지 ', nx, Y + 228, FONT(400, 16), IC.ink); nx += text(f0(e.gap) + 'P', nx, Y + 229, FONT(700, 22, 1), IC.bad); text(' 남았어요', nx, Y + 228, FONT(400, 16), IC.ink);
+      const bw = (half - 50) / 2;
+      [['TV 기본 · M/U', e.by2P], ['추가단말만', e.by1P]].forEach(([l, v], k) => { const bx = L + k * (bw + 50);
+        x.strokeStyle = IC.line; x.lineWidth = 1.5; x.beginPath(); x.roundRect(bx, Y + 252, bw, 64, 12); x.stroke();
+        text(l, bx + 12, Y + 272, FONT(400, 13), IC.soft); const vw = text(f0(v), bx + 12, Y + 305, FONT(700, 28, 1), IC.ink); text('건', bx + 16 + vw, Y + 305, FONT(400, 15), IC.soft); });
+      text('또는', L + bw + 25, Y + 290, FONT(400, 13), IC.soft, 'center');
+    } else text('최고 구간이에요', L, Y + 190, FONT(700, 18), col);
+    // 오른쪽 표
+    const tx = L + half + 40, tw = half, cols = [tx, tx + tw * .52, tx + tw * .76, tx + tw];
+    const trow = (yy, cells, bold, soft) => cells.forEach((t, k) => text(t, cols[k], yy, FONT(bold ? 700 : 400, soft ? 13 : 16, k > 0), soft ? IC.soft : IC.ink, k ? 'right' : 'left'));
+    trow(Y + 78, ['', '실개통', '개통예상', '예상 Point'], 0, 1);
+    const R0 = P.rows;
+    [['TV 기본단말', R0[0].open, R0[0].total, R0[0].total * 2], ['TV 추가단말', R0[1].open, R0[1].total, R0[1].total], ['M/U', R0[2].open, R0[2].total, R0[2].total * 2]]
+      .forEach(([n, a, b2, c], k) => { const yy = Y + 110 + k * 32; trow(yy, [n, f0(a), f0(b2), f0(c) + 'P']); x.strokeStyle = IC.line; x.lineWidth = 1; x.beginPath(); x.moveTo(tx, yy + 11); x.lineTo(cols[3], yy + 11); x.stroke(); });
+    trow(Y + 208, ['합계', f0(P.openPt) + 'P', '', f0(P.expectPt) + 'P'], 1);
+    const tvw = P.expectPt ? tw * P.tv.expect / P.expectPt : 0;
+    rr(tx, Y + 228, tw, 12, 6, HUE.online); if (tvw > 0) { x.save(); x.beginPath(); x.roundRect(tx, Y + 228, tw, 12, 6); x.clip(); x.fillStyle = HUE.whole; x.fillRect(tx, Y + 228, tvw, 12); x.restore(); }
+    text('TV ' + f0(P.tv.expect) + 'P', tx, Y + 258, FONT(700, 14), HUE.whole); text('M/U ' + f0(P.mu.expect) + 'P', cols[3], Y + 258, FONT(700, 14), HUE.online, 'right');
+    text('실개통만 보면 ' + f0(P.openPt) + 'P → ' + f0(o.tier) + 'P 구간(' + f0(o.pay) + '만원)' + (o.next === null ? '' : ', 다음까지 ' + f0(o.gap) + 'P'), tx, Y + 290, FONT(400, 14), IC.soft);
+    text('목표 ' + f0(P.target) + 'P까지 ' + f0(P.need) + 'P', tx, Y + 310, FONT(400, 14), IC.soft);
+  }
+  // 카드
+  cards.forEach((c, i) => {
+    const CW1 = i === cards.length - 1 && cards.length % 2 ? W - PAD * 2 : CW, X = PAD + (i % 2) * (CW + GAP), Y = rowsY[Math.floor(i / 2)], [col, bg, lab] = stc(c.st);
+    if (c.mu) { drawMU(X, Y, CW1, col, bg, lab); return; }
+    if (c.real) { drawReal(c, X, Y, CW1, col, bg, lab); return; }
+    rr(X, Y, CW1, CH, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CW1, CH, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CW1, 6); x.restore();
+    const L = X + 24, Rt = X + CW1 - 24;
+    text(c.t, L, Y + 42, FONT(700, 21), IC.ink); text(c.g, Rt, Y + 42, FONT(400, 16), IC.soft, 'right');
+    const bw = text(c.big, L, Y + 104, FONT(700, 56, 1), IC.ink); text(c.of, L + bw + 10, Y + 104, FONT(400, 20), IC.soft);
+    const badge = (lab ? lab + ' ' : '') + rate100(c.v, c.tg) + '%'; x.font = FONT(700, 20, 1); const tw = x.measureText(badge).width;
+    rr(Rt - tw - 24, Y + 72, tw + 24, 38, 8, bg); text(badge, Rt - 12, Y + 98, FONT(700, 20, 1), col, 'right');
+    bar(L, Y + 136, CW1 - 48, 24, c.o, c.v, c.tg, col, !c.noPace);
+    c.s.forEach(([l, v], k) => { const sx = L + k * ((CW1 - 48) / 3); text(l, sx, Y + 186, FONT(400, 15), IC.soft); text(v, sx, Y + 212, FONT(700, 22, 1), IC.ink); });
+    rr(L, Y + 226, CW1 - 48, 32, 8, IC.bg); let nx = L + 12;
+    c.n.forEach(([t, b]) => { nx += text(t, nx, Y + 248, FONT(b ? 700 : 400, b ? 18 : 16), b ? col : IC.ink); });
+  });
+  // 동절기
+  const Y = rowsY[rowsY.length - 1], gl = Wn.goals, s = Wn.sum;
+  rr(PAD, Y, W - PAD * 2, winterH - 20, 14, IC.card);
+  text('동절기 동력유지', PAD + 24, Y + 40, FONT(700, 21), IC.ink);
+  text(Wn.months.map((m) => C.monthLabel(m.month)).join('~') + ' 접수 · 목표 20% / 최소 10% 지급', W - PAD - 24, Y + 40, FONT(400, 16), IC.soft, 'right');
+  const ms = [['인터넷', s.internet, f0(s.internet) + '건', gl.internet, Wn.grade.internet, (v) => f0(v)], ['에센스(1G) 비중', s.g1Rate, pct(s.g1Rate), gl.g1, Wn.grade.g1, pct],
+    ['TV', s.tv, f0(s.tv) + '건', gl.tv, Wn.grade.tv, (v) => f0(v)], ['모든G 비중', s.allgRate, pct(s.allgRate), gl.allg, Wn.grade.allg, pct]];
+  const mw = (W - PAD * 2 - 48 - 3 * 24) / 4;
+  ms.forEach(([l, v, show, g, gr, u], k) => {
+    const X = PAD + 24 + k * (mw + 24), [col, bg] = stc(gr >= 20 ? 'good' : gr >= 10 ? 'warn' : 'bad');
+    text(l, X, Y + 78, FONT(700, 16), IC.ink);
+    rr(X + mw - 50, Y + 60, 50, 26, 6, bg); text(gr + '%', X + mw - 8, Y + 79, FONT(700, 15, 1), col, 'right');
+    text(show, X, Y + 122, FONT(700, 30, 1), IC.ink);
+    bar(X, Y + 136, mw, 14, v, v, g[0], col, false);
+    text('목표 ' + u(g[0]) + ' · 최소 ' + u(g[1]), X, Y + 174, FONT(400, 14), IC.soft);
+  });
+  text('신호등: 실개통이 오늘 진도(지난 영업일 ÷ 이번 달 영업일) 이상이면 순항, 80% 이상이면 주의, 그 밑이면 부족  ·  만든 시각 ' + new Date().toLocaleString('ko-KR'), PAD, H - 26, FONT(400, 14), IC.soft);
+  return cv;
+}
+function showImage(url, name) {
+  let box = $('imgBox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'imgBox';
+    box.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(10,15,25,.82);display:grid;place-items:center;padding:16px;overflow:auto';
+    box.innerHTML = '<div style="max-width:960px;width:100%;background:#fff;border-radius:12px;padding:12px;color:#0e1726"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>보고 이미지</b><span style="font-size:13px;color:#5a6474">저장이 안 되면 이미지를 길게 누르거나(휴대폰) 오른쪽 클릭(PC)해서 저장 · 복사하세요</span><button id="imgClose">닫기</button></div><img id="imgPrev" alt="보고 이미지" style="width:100%;border:1px solid #dde3ec;border-radius:8px"></div>';
+    document.body.appendChild(box);
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.id === 'imgClose') box.hidden = true; });
+  }
+  $('imgPrev').src = url; $('imgPrev').title = name; box.hidden = false;
+}
+$('imgBtn').addEventListener('click', async () => {
+  if (!R) return;
+  if (!VIEW && canWrite) saveReport(true).catch((er) => msg('⚠ 보고를 저장하지 못했어요: ' + (er.message || er.code || er), true));
+  msg('이미지 만드는 중…');
+  let blob, name = 'kt-grade-' + R.asOf + '.png';
+  try {
+    try { await document.fonts.ready; } catch (e) {}
+    const cv = drawReport();
+    blob = await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('그림을 파일로 바꾸지 못했어요'))), 'image/png'));
+    showImage(cv.toDataURL('image/png'), name);
+  } catch (e) { msg('이미지를 만들지 못했어요: ' + (e.message || e), true); return; }
+  try {
+    const dl = await window.claude?.use?.('downloads');
+    if (dl) await dl.save({ filename: name, data: blob });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    msg('이미지를 저장했어요 (' + name + '). 화면에 뜬 이미지도 길게 눌러 저장할 수 있어요.');
+  } catch (e) { msg(e && e.code === 'declined' ? '내려받기를 취소했어요. 화면에 뜬 이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요.' : '바로 내려받지는 못했어요. 화면에 뜬 이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요.', !(e && e.code === 'declined')); }
+});
+function reportText() {
+  const I = R.internet, M = R.mu, P = R.point, W = R.winter, p = prevSnap(R.month);
+  const d = (now, k) => (p && p[k] !== undefined ? ' (기존대비 ' + (now - p[k] >= 0 ? '+' : '') + (now - p[k]) + ')' : '');
+  const L = [];
+  L.push('● KT 그레이드 달성율 (' + R.month + '-01 ~ ' + R.asOf + ')', '');
+  L.push('■ KT 인터넷 목표 ' + f0(I.target) + '건');
+  L.push('온라인 개통 ' + I.online.open + d(I.online.open, 'online') + ' / 가설 ' + I.online.wait + d(I.online.wait, 'onlineWait') + ' → 예상 ' + I.online.total);
+  L.push('도매 개통 ' + I.whole.open + d(I.whole.open, 'whole') + ' / 가설 ' + I.whole.wait + d(I.whole.wait, 'wholeWait') + ' → 예상 ' + I.whole.total);
+  L.push('총 개통예상 ' + f0(I.total) + ' · 필요 ' + f0(I.need) + '건 / ' + R.workdays + '영업일 = 일 ' + I.perDay + '건');
+  L.push('');
+  L.push('■ 매출UP Point 목표 ' + f0(P.target) + 'P');
+  P.rows.forEach((x) => L.push(x.label + ' 개통 ' + x.open + d(x.open, x.key) + ' / 가설 ' + x.wait + ' → ' + x.total + ' × ' + x.pt + 'P'));
+  L.push('TV ' + f0(P.tv.expect) + 'P + M/U ' + f0(P.mu.expect) + 'P = 예상 ' + f0(P.expectPt) + 'P (실개통 ' + f0(P.openPt) + 'P)');
+  L.push('지금 ' + f0(P.expect.tier) + 'P 구간 → 지급 ' + f0(P.expect.pay) + '만원' + (P.expect.next === null ? ' (최고 구간)' : ' · 다음 ' + f0(P.expect.next) + 'P(' + f0(P.expect.nextPay) + '만원)까지 ' + f0(P.expect.gap) + 'P = TV 기본·M/U ' + P.expect.by2P + '건 또는 추가단말 ' + P.expect.by1P + '건'));
+  L.push('(실개통만: ' + f0(P.open.tier) + 'P 구간 ' + f0(P.open.pay) + '만원' + (P.open.next === null ? '' : ' · 다음까지 ' + f0(P.open.gap) + 'P') + ')', '');
+  L.push('■ M/U 그레이드 (목표 구간 ' + M.target + '건)');
+  L.push('개통 ' + M.open + d(M.open, 'mu') + ' / 대기 ' + M.wait + ' → 예상 ' + M.expect + ' · 총합 ' + M.total);
+  { const e = M.ladderExpect; L.push('지금 ' + (e.tier ? f0(e.tier) + '건 구간 → ' + f0(e.pay) + '만원 × ' + e.weight + '% = ' + f0(e.payW) + '만원' : '100건 전(지급 없음)') + (e.next === null ? '' : ' · 다음 ' + f0(e.next) + '건(' + f0(e.nextPay) + '만원)까지 ' + e.gap + '건') + ' · 인터넷 대비 ' + pct(e.share), ''); }
+  R.allg.forEach((a) => { L.push('■ TV 모든G ' + C.monthLabel(a.month) + ' 접수'); L.push('기본 개통 ' + a.main.open + ' / 대기 ' + a.main.wait + ' → ' + a.main.total + ' · 추단 ' + a.extra.total + ' · 업셀링 ' + a.upMain.total + ' · 예상 ' + f1(a.expectPt) + 'P (실개통 ' + f1(a.openPt) + 'P)', ''); });
+  // 동절기: 사용자가 쓰던 보고 형식 그대로 (이번 달)
+  const wm = W.months.find((m) => m.month === R.month && !m.missing);
+  if (wm) {
+    const p0 = (x) => Math.floor(x * 100) + '%';
+    L.push(C.monthLabel(R.month) + ' 금일 보고 - 동절기', '', '인터넷 : ' + f0(wm.internet) + ' 건', '1G : ' + f0(wm.g1) + ' 건', '에센스 비중 : ' + p0(wm.g1Rate), '',
+      '티비 : ' + f0(wm.tv) + ' 건', '모든G : ' + f0(wm.allg) + '건', '모든G 비중 : ' + p0(wm.allgRate));
+  }
+  const others = W.months.filter((m) => m.month !== R.month && !m.missing);
+  if (others.length) L.push('', '(' + W.months.map((m) => C.monthLabel(m.month)).join('~') + ' 합산: 인터넷 ' + f0(W.sum.internet) + ' · 에센스 ' + pct(W.sum.g1Rate) + ' · 티비 ' + f0(W.sum.tv) + ' · 모든G ' + pct(W.sum.allgRate) + ')');
+  return L.join('\n');
+}
+$('copyBtn').addEventListener('click', async () => {
+  if (!VIEW && canWrite) saveReport(true).catch((er) => msg('⚠ 보고를 저장하지 못했어요: ' + (er.message || er.code || er), true));
+  try { await navigator.clipboard.writeText(reportText()); msg('보고 문구를 복사했어요. 카톡 등에 붙여 넣으세요.'); }
+  catch (e) { msg('복사하지 못했어요. 이 브라우저에서 복사가 막혀 있어요.', true); }
+});
+
+// ───── 설정 ─────
+const FIELDS = [
+  ['목표', [['internetTarget', '인터넷 목표 (건)'], ['pointTarget', '매출UP Point 목표'], ['muTarget', 'M/U 목표 구간 (건)'], ['workdaysLeft', '남은 영업일 (비우면 자동)']]],
+  ['개통율 (가설 · 대기 → 개통예상)', [['rates.internet', '인터넷'], ['rates.tv', 'TV'], ['rates.mu', 'M/U'], ['rates.upsell', '업셀링 · 약정갱신']]],
+  ['동절기', [['winter.months', '대상 달 (쉼표로, 예 2026-11,2026-12)'], ['winter.internet', '인터넷 목표,최소'], ['winter.g1', '1G 비중 목표,최소'], ['winter.tv', 'TV 목표,최소'], ['winter.allg', '모든G 비중 목표,최소']]],
+];
+const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
+function setPath(o, p, v) { const ks = p.split('.'); let x = o; ks.slice(0, -1).forEach((k) => { x = x[k] = x[k] && typeof x[k] === 'object' ? x[k] : {}; }); x[ks[ks.length - 1]] = v; }
+let prevMonth = '';
+function renderSettings() {
+  const S = C.settingsOf(state.settings);
+  const base = files.length ? C.compute(files, state.settings).month : (state.history.length ? state.history[state.history.length - 1].month : '');
+  prevMonth = base ? C.addMonths(base, -1) : '';
+  const val = (p) => { const v = getPath(S, p); return Array.isArray(v) ? v.join(',') : v ?? ''; };
+  let h = FIELDS.map(([leg, fs]) => '<fieldset><legend>' + leg + '</legend>' + fs.map(([k, l]) => '<label>' + l + '<input id="set-' + k + '" data-k="' + k + '" value="' + esc(val(k)) + '" inputmode="decimal"></label>').join('') + '</fieldset>').join('');
+  if (prevMonth) {
+    const sv = state.saved[prevMonth] || {}; const a = sv.allg || {}, w = sv.winter || {};
+    h += '<fieldset><legend>' + C.monthLabel(prevMonth) + ' 건수 (그달 접수 파일을 안 넣을 때 씀)</legend>' +
+      [['allg.main', '모든G 기본 개통', a.main], ['allg.mainWait', '모든G 기본 대기', a.mainWait], ['allg.extra', '모든G 추단 개통', a.extra], ['allg.upMain', '업셀링 기본 개통', a.upMain], ['allg.upExtra', '업셀링 추가 개통', a.upExtra],
+        ['winter.internet', '동절기 인터넷', w.internet], ['winter.g1', '동절기 1G', w.g1], ['winter.tv', '동절기 TV', w.tv], ['winter.allg', '동절기 모든G', w.allg]]
+        .map(([k, l, v]) => '<label>' + l + '<input id="prev-' + k + '" data-prev="' + k + '" value="' + esc(v ?? '') + '" inputmode="numeric"></label>').join('') + '</fieldset>';
+  }
+  $('setForm').innerHTML = h;
+}
+function readSettings() {
+  const s = {};
+  $('setForm').querySelectorAll('input[data-k]').forEach((el) => {
+    const k = el.dataset.k, t = el.value.trim();
+    if (t === '') { if (k === 'workdaysLeft') s.workdaysLeft = null; return; }
+    if (k === 'winter.months') setPath(s, k, t.split(/[,\s]+/).filter((x) => /^\d{4}-\d{2}$/.test(x)));
+    else if (k.startsWith('winter.')) setPath(s, k, t.split(/[,\s]+/).map(Number).filter((x) => !isNaN(x)).slice(0, 2));
+    else if (!isNaN(Number(t))) setPath(s, k, Number(t));
+  });
+  state.settings = s;
+  if (prevMonth) {
+    const sv = state.saved[prevMonth] = state.saved[prevMonth] || {};
+    $('setForm').querySelectorAll('input[data-prev]').forEach((el) => {
+      const [grp, k] = el.dataset.prev.split('.'); const t = el.value.trim();
+      sv[grp] = sv[grp] || {};
+      if (t === '') delete sv[grp][k]; else if (!isNaN(Number(t))) sv[grp][k] = Number(t);
+    });
+    for (const grp of ['allg', 'winter']) if (sv[grp] && !Object.keys(sv[grp]).length) delete sv[grp];
+  }
+}
+$('setForm').addEventListener('input', () => { readSettings(); render(); });
+$('setForm').addEventListener('submit', (e) => e.preventDefault());
+$('setSave').addEventListener('click', async () => {
+  readSettings();
+  try { await persist(); msg('설정을 저장했어요.'); } catch (e) { msg('저장하지 못했어요: ' + (e.message || e.code || e), true); }
+});
+$('setReset').addEventListener('click', () => { state.settings = {}; renderSettings(); render(); msg('기본값으로 돌렸어요. 남기려면 [설정 저장]을 누르세요.'); });
+
+function renderHistory() {
+  $('histCount').textContent = reports.length ? '· ' + reports.length + '일 저장됨' : '';
+  const row = (x) => {
+    if (editing === x.date) return '<tr class="edit"><td><input type="date" class="hin" id="ed-date" value="' + esc(x.date) + '" aria-label="보고일"></td>' +
+      '<td colspan="6"><input type="text" class="hin wide" id="ed-name" value="' + esc(x.name || '') + '" maxlength="40" placeholder="이름 (예: 12월 2주차 보고)" aria-label="이름"></td>' +
+      '<td class="hb"><button type="button" class="main" data-save="' + esc(x.date) + '">저장</button><button type="button" data-cancel="1">취소</button></td></tr>';
+    return '<tr class="' + (VIEW && VIEW.date === x.date ? 'on' : '') + '"><td><b>' + dayLabel(x.date) + '</b></td><td class="hn">' + (x.name ? esc(x.name) : '<span class="note">—</span>') + '</td><td>' + esc(x.asOf) + '</td><td>' + f0(x.sum.inetTotal) + '</td><td>' + f0(x.sum.inetOpen) + '</td><td>' + f0(x.sum.muTotal) + '</td><td>' + f0(x.sum.expectPt) + 'P</td>' +
+      '<td class="hb"><button type="button" data-view="' + esc(x.date) + '">보기</button>' + (canWrite ? '<button type="button" data-edit="' + esc(x.date) + '">수정</button><button type="button" class="del" data-del="' + esc(x.date) + '">지우기</button>' : '') + '</td></tr>';
+  };
+  $('hist').innerHTML = reports.length ? '<table class="htb"><thead><tr><th>보고일</th><th>이름</th><th>데이터 기준</th><th>인터넷 예상</th><th>실개통</th><th>M/U 예상</th><th>매출UP 예상</th><th></th></tr></thead><tbody>' +
+    reports.map(row).join('') + '</tbody></table><p class="note" id="edMsg"></p>'
+    : '<p class="note">아직 저장한 보고가 없어요. 파일을 넣고 [오늘 보고 저장]을 누르면 그날 날짜로 저장돼요. [이미지로 저장] · [보고 문구 복사]를 눌러도 같이 저장돼요. (건수만 남고 고객 정보는 남기지 않아요)</p>';
+  if (editing && $('ed-name')) $('ed-name').focus();
+}
+$('hist').addEventListener('click', async (e) => {
+  const v = e.target.closest('[data-view]'); if (v) { viewReport(v.dataset.view); return; }
+  const ed = e.target.closest('[data-edit]'); if (ed) { editing = ed.dataset.edit; renderHistory(); return; }
+  if (e.target.closest('[data-cancel]')) { editing = null; renderHistory(); return; }
+  const sv = e.target.closest('[data-save]');
+  if (sv) {
+    const old = sv.dataset.save, nd = $('ed-date').value, nm = $('ed-name').value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nd)) { $('edMsg').textContent = '날짜를 골라 주세요.'; return; }
+    if (nd !== old && reports.some((x) => x.date === nd) && sv.dataset.armed !== '1') {
+      sv.dataset.armed = '1'; sv.textContent = '덮어쓰기'; $('edMsg').textContent = dayLabel(nd) + '에 이미 기록이 있어요. [덮어쓰기]를 누르면 그 기록 대신 이 기록이 들어가요.'; return;
+    }
+    try { await editReport(old, nd, nm); msg(dayLabel(nd) + (nm ? ' · ' + nm : '') + '(으)로 고쳤어요.'); } catch (er) { $('edMsg').textContent = '고치지 못했어요: ' + (er.message || er.code || er); }
+    return;
+  }
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  if (d.dataset.armed !== '1') { d.dataset.armed = '1'; d.textContent = '정말 지울까요?'; setTimeout(() => { if (d.isConnected) { d.dataset.armed = ''; d.textContent = '지우기'; } }, 4000); return; }
+  try { await deleteReport(d.dataset.del); msg(dayLabel(d.dataset.del) + ' 기록을 지웠어요.'); } catch (er) { msg('지우지 못했어요: ' + (er.message || er.code || er), true); }
+});
+renderSettings(); renderHistory();
+loadState();
+}
+</script>
+
+</body>
+</html>
