@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"}; window.GRADE_BUILD = "20261214090057";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"}; window.GRADE_BUILD = "20261214092129";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -146,6 +146,12 @@ tr.sum td{font-weight:700}
 @media(max-width:980px){.card.inet{grid-column:span 2}}
 @media(max-width:640px){.card.inet{grid-column:auto}.inet2{grid-template-columns:minmax(0,1fr)}}
 .card.w2{grid-column:span 2}
+.cmp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.cmp.none{padding:10px 16px}
+.cmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 18px;margin-top:8px}
+.cmpb h3{font-size:14px;margin:0 0 4px;color:var(--soft)}
+.cmpb table{font-size:14px}.cmpb td,.cmpb th{padding:5px 4px;text-align:right;white-space:nowrap}.cmpb td:first-child,.cmpb th:first-child{text-align:left}
+.cmpb td small{display:block;font-size:11px;font-weight:400}.cmpb tr.subr td{color:var(--soft);font-size:13px}.cmpb tr.subr td b{font-weight:500}
 .tokbtn{min-height:30px;font-size:13px;padding:0 10px;margin-left:8px;border-radius:999px}
 .tokform{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;display:grid;gap:6px;background:var(--bg)}
 .tokrow{display:flex;gap:8px;flex-wrap:wrap}.tokrow .hin{flex:1;min-width:200px}
@@ -887,6 +893,49 @@ for (const el of [document.body]) {
 
 // ───── 보고서 ─────
 let R = null;
+// ───── 어제(바로 전에 저장한 보고) 대비 — 같은 달 안에서 오늘 날짜 전의 가장 최근 저장 보고와 비교 (사용자 요청 2026-12-14) ─────
+function baseFor(key, month) { return reports.filter((x) => x.date < key && x.month === month).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null; }
+let baseLoading = '';
+function getBase() {
+  if (!R) return null;
+  const b = baseFor(VIEW ? VIEW.date : ymd(), R.month); if (!b) return null;
+  if (b.report) return b;
+  if (baseLoading !== b.date && shared()) { baseLoading = b.date; store.get(b.date).then((full) => { if (full && full.report) { Object.assign(b, full); render(); } }).catch(() => {}); }
+  return 'loading';
+}
+function metrics(X) {   // [묶음, 항목, 값, 단위]
+  const g = (f) => { try { const v = f(); return typeof v === 'number' && isFinite(v) ? v : null; } catch (e) { return null; } };
+  const I = X.internet, O = X.status && X.status.open, cur = (X.allg || []).find((a) => a.month === X.month);
+  const wm = X.winter && X.winter.months ? X.winter.months.find((m) => m.month === X.month && !m.missing) : null;
+  return [
+    ['인터넷', '실개통', g(() => I.online.open + I.whole.open)], ['인터넷', '└ 온라인', g(() => I.online.open)], ['인터넷', '└ 도매', g(() => I.whole.open)],
+    ['인터넷', '가설', g(() => I.online.wait + I.whole.wait)], ['인터넷', '└ 온라인', g(() => I.online.wait)], ['인터넷', '└ 도매', g(() => I.whole.wait)],
+    ['인터넷', '개통예상', g(() => I.total)], ['인터넷', '└ 온라인', g(() => I.online.total)], ['인터넷', '└ 도매', g(() => I.whole.total)],
+    ['TV', '실개통', g(() => O.total.tv)], ['TV', '└ 모든G', g(() => O.total.allg)],
+    ['M/U', '개통', g(() => X.mu.open)], ['M/U', '개통대기', g(() => X.mu.wait)], ['M/U', '개통예상', g(() => X.mu.total)], ['M/U', '지급금액', g(() => X.mu.ladderExpect.payW), '만원'],
+    ['매출UP', '실개통 Point', g(() => X.point.openPt), 'P'], ['매출UP', '예상 Point', g(() => X.point.expectPt), 'P'], ['매출UP', '지급금액', g(() => X.point.expect.pay), '만원'],
+    ['TV 모든G', '기본 개통', g(() => cur.main.open)], ['TV 모든G', '기본 대기', g(() => cur.main.wait)], ['TV 모든G', '예상 Point', g(() => cur.expectPt), 'P'],
+    ['동절기', '인터넷', g(() => wm.internet)], ['동절기', '1G', g(() => wm.g1)], ['동절기', 'TV', g(() => wm.tv)], ['동절기', '모든G', g(() => wm.allg)],
+  ];
+}
+function compareRows(B) {
+  const a = metrics(B.report), b = metrics(R);
+  return b.map((r, i) => ({ group: r[0], label: r[1], unit: r[3] || '건', now: r[2], prev: a[i] ? a[i][2] : null })).filter((x) => x.now !== null || x.prev !== null);
+}
+const diffTxt = (now, prev) => { if (now == null || prev == null) return ''; const d2 = Math.round((now - prev) * 10) / 10; return (d2 > 0 ? '+' : d2 < 0 ? '−' : '±') + f1(Math.abs(d2)); };
+const rateTxt = (now, prev) => (now == null || !prev ? '' : ((now - prev) / prev * 100 >= 0 ? '+' : '−') + Math.abs(Math.round((now - prev) / prev * 1000) / 10) + '%');
+function cmpSection(B) {
+  if (B === 'loading') return '<section class="cmp"><p class="note">어제 보고를 불러오는 중…</p></section>';
+  if (!B) return '<section class="cmp none"><p class="note">비교할 이전 보고가 없어요. 오늘 보고를 저장해 두면 다음 보고부터 <b>어제 대비 증감</b>이 여기에 보여요.</p></section>';
+  const rows = compareRows(B), groups = [];
+  for (const r of rows) { let g = groups.find((x) => x.name === r.group); if (!g) groups.push(g = { name: r.group, rows: [] }); g.rows.push(r); }
+  const cell = (r) => { const d2 = r.now != null && r.prev != null ? r.now - r.prev : null;
+    return '<tr class="' + (r.label.startsWith('└') ? 'subr' : '') + '"><td>' + esc(r.label) + '</td><td>' + (r.prev == null ? '—' : f1(r.prev)) + '</td><td><b>' + (r.now == null ? '—' : f1(r.now)) + '</b></td>' +
+      '<td class="' + (d2 > 0 ? 'up' : d2 < 0 ? 'down' : '') + '"><b>' + diffTxt(r.now, r.prev) + '</b><small>' + rateTxt(r.now, r.prev) + '</small></td></tr>'; };
+  return '<section class="cmp"><div class="ct"><h2>어제 대비 증감</h2><span class="goal">' + dayLabel(B.date) + (B.name ? ' · ' + esc(B.name) : '') + ' 저장한 보고(데이터 ' + esc(B.asOf) + ')와 비교</span></div>' +
+    '<div class="cmpg">' + groups.map((g) => '<div class="cmpb"><h3>' + esc(g.name) + '</h3><table><thead><tr><th></th><th>어제</th><th>오늘</th><th>증감</th></tr></thead><tbody>' + g.rows.map(cell).join('') + '</tbody></table></div>').join('') + '</div></section>';
+}
+
 function prevSnap(month) {
   const h = state.history.filter((x) => x.month === month);
   return h.length ? h[h.length - 1] : null;
@@ -1070,10 +1119,10 @@ function render() {
   }
   if (!files.length && !VIEW) { $('empty').hidden = false; $('out').hidden = true; ['saveBtn', 'imgBtn', 'copyBtn'].forEach((b) => ($(b).disabled = true)); return; }
   R = VIEW ? VIEW.report : C.compute(files, state.settings, { saved: state.saved });
-  const p = VIEW ? null : prevSnap(R.month);
+  const BASE = getBase(), p = BASE && BASE !== 'loading' ? C.snapshot(BASE.report) : null;
   const I = R.internet, M = R.mu, P = R.point, W = R.winter;
   const d = (now, k) => (p && p[k] !== undefined ? '직전 ' + delta(now, p[k]) : '');
-  $('period').textContent = R.month + '-01 ~ ' + R.asOf + ' · 남은 영업일 ' + R.workdays + '일' + (p ? ' · 직전 보고 ' + p.asOf + ' 대비' : '');
+  $('period').textContent = R.month + '-01 ~ ' + R.asOf + ' · 남은 영업일 ' + R.workdays + '일' + (p ? ' · ' + dayLabel(BASE.date) + ' 보고 대비' : '');
   const miss = [];
   if (!R.have.wiredOpen) miss.push('유선 개통'); if (!R.have.wiredRecv) miss.push('유선 접수');
   if (!R.have.wirelessOpen) miss.push('무선 개통'); if (!R.have.wirelessRecv) miss.push('무선 접수');
@@ -1082,6 +1131,7 @@ function render() {
   let h = VIEW ? '<div class="viewbar"><div><b>' + dayLabel(VIEW.date) + (VIEW.name ? ' · ' + esc(VIEW.name) : '') + ' 저장한 보고</b>를 보고 있어요 · 데이터 기준 ' + esc(VIEW.asOf) + ' · 저장 ' + esc(VIEW.savedAt) + '</div><button type="button" id="viewBack">' + (files.length ? '오늘 화면으로' : '닫기') + '</button></div>' : '';
   h += '<p class="lead">인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen0) + '건 — 목표까지 하루 <b>' + f0(I.perDay) + '건</b> 더 필요해요</p>';
   if (miss.length) h += '<p class="note" style="color:var(--red);margin:-8px 0 14px">아직 안 넣은 파일: ' + miss.join(' · ') + ' — 그 부분은 0으로 계산돼요.</p>';
+  h += cmpSection(BASE);
   // 이번 달 실개통 (도매 · 온라인 상부점, 취소 · 해지 제외)
   const O = R.status.open;
   const big3 = [['인터넷', 'KT_인터넷', O.total.internet, O.online.internet, O.whole.internet, 'inetOpen'], ['TV', 'KT_TV (추가단말 포함)', O.total.tv, O.online.tv, O.whole.tv, 'tvOpen'], ['TV 중 모든G', '모든G 비중 ' + pct(O.total.allgRate), O.total.allg, O.online.allg, O.whole.allg, 'allgOpen']];
@@ -1218,7 +1268,11 @@ function drawReport() {
       n: nt ? [[nt[0] + 'P 넘으면 1P당 ' + nt[1] + '만원 → '], [f1(nt[0] - a.expectPt) + 'P', 1], [' 더']] : [['최고 구간', 1]] });
   });
   const CHR = 340, IH = 400, PH = 330, rowsY = [];
-  { const realH0 = 150; let yy = 200 + realH0 + IH + GAP + PH + GAP; for (let i = 0; i < cards.length; i += 2) { rowsY.push(yy); yy += ((cards[i].real || cards[i].mu || (cards[i + 1] && (cards[i + 1].real || cards[i + 1].mu))) ? CHR : CH) + GAP; } rowsY.push(yy); }
+  const BASE = getBase(), CMP = BASE && BASE !== 'loading' ? compareRows(BASE) : null;
+  const KEYS = [['인터넷', '실개통'], ['인터넷', '가설'], ['인터넷', '개통예상'], ['TV', '실개통'], ['TV', '└ 모든G'], ['M/U', '개통'], ['M/U', '개통예상'], ['매출UP', '실개통 Point'], ['매출UP', '예상 Point'], ['동절기', '인터넷']];
+  const CROWS = CMP ? KEYS.map(([g2, l]) => CMP.find((r) => r.group === g2 && r.label === l)).filter(Boolean) : [];
+  const OFF = CROWS.length ? 70 + Math.ceil(CROWS.length / 2) * 34 + GAP : 0;
+  { const realH0 = 150; let yy = 200 + realH0 + IH + GAP + PH + GAP + OFF; for (let i = 0; i < cards.length; i += 2) { rowsY.push(yy); yy += ((cards[i].real || cards[i].mu || (cards[i + 1] && (cards[i + 1].real || cards[i + 1].mu))) ? CHR : CH) + GAP; } rowsY.push(yy); }
   const realH = 150, top = 200 + realH, winterH = 210;
   const H = rowsY[rowsY.length - 1] + winterH + 70;
   const cv = document.createElement('canvas'); const SC = 2;
@@ -1308,8 +1362,23 @@ function drawReport() {
   let lx = PAD; const ly = 172;
   [['인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen) + '건 — 목표까지 하루 ', IC.ink], [f0(I.perDay) + '건', IC.bad], [' 더 필요해요', IC.ink]]
     .forEach(([t, c]) => { lx += text(t, lx, ly, FONT(800, 26), c); });
+  // 어제 대비 (주요 10개)
+  if (CROWS.length) {
+    const Y = 196, X = PAD, CWs = W - PAD * 2, hgt = OFF - GAP, colW = (CWs - 48 - 30) / 2;
+    rr(X, Y, CWs, hgt, 14, IC.card);
+    text('어제 대비 증감', X + 24, Y + 36, FONT(700, 20), IC.ink); text(dayLabel(BASE.date) + ' 저장한 보고(데이터 ' + BASE.asOf + ')와 비교', X + CWs - 24, Y + 36, FONT(400, 14), IC.soft, 'right');
+    CROWS.forEach((r, k) => {
+      const cx = X + 24 + (k % 2) * (colW + 30), cy = Y + 72 + Math.floor(k / 2) * 34, d2 = r.now != null && r.prev != null ? r.now - r.prev : 0;
+      const nm = (r.group === '인터넷' ? '인터넷 ' : r.group + ' ') + r.label.replace('└ ', '');
+      text(nm, cx, cy, FONT(500, 15), IC.ink);
+      text(f1(r.now) + r.unit, cx + colW * .62, cy, FONT(700, 16, 1), IC.ink, 'right');
+      text(diffTxt(r.now, r.prev), cx + colW * .82, cy, FONT(700, 16, 1), d2 > 0 ? IC.blue : d2 < 0 ? IC.bad : IC.soft, 'right');
+      text(rateTxt(r.now, r.prev), cx + colW, cy, FONT(400, 13), IC.soft, 'right');
+      x.strokeStyle = IC.line; x.lineWidth = 1; x.beginPath(); x.moveTo(cx, cy + 12); x.lineTo(cx + colW, cy + 12); x.stroke();
+    });
+  }
   // 이번 달 실개통
-  { const O = R.status.open, Y0 = 196, w3 = (W - PAD * 2 - 48) / 3;
+  { const O = R.status.open, Y0 = 196 + OFF, w3 = (W - PAD * 2 - 48) / 3;
     rr(PAD, Y0, W - PAD * 2, realH - 16, 14, IC.card);
     text('이번 달 실개통', PAD + 24, Y0 + 36, FONT(700, 20), IC.ink);
     text('도매 · 온라인 상부점만 · 취소 · 해지 제외', W - PAD - 24, Y0 + 36, FONT(400, 15), IC.soft, 'right');
@@ -1320,7 +1389,7 @@ function drawReport() {
       text('온라인 ' + f0(on) + ' · 도매 ' + f0(wh), X + 14, Y0 + 128, FONT(400, 14), IC.soft);
     }); }
   // KT 인터넷 (온라인 + 도매 쌓아서 한 그래프)
-  { const Y = 200 + 150, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col, bg, lab] = stc(stOf(inOpen, I.target));
+  { const Y = 200 + 150 + OFF, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col, bg, lab] = stc(stOf(inOpen, I.target));
     rr(X, Y, CWs, IH, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CWs, IH, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CWs, 6); x.restore();
     text('KT 인터넷 (온라인 + 도매)', L, Y + 42, FONT(700, 21), IC.ink); text('목표 ' + f0(I.target) + '건', Rt, Y + 42, FONT(400, 16), IC.soft, 'right');
     const bw = text(f0(I.total), L, Y + 102, FONT(700, 54, 1), IC.ink); text('/ ' + f0(I.target) + '건 개통예상', L + bw + 10, Y + 102, FONT(400, 18), IC.soft);
@@ -1366,7 +1435,7 @@ function drawReport() {
     text('1일', gx0, gy1 + 18, FONT(400, 13), IC.soft); text(N + '일', gx1, gy1 + 18, FONT(400, 13), IC.soft, 'right');
   }
   // 매출UP Point: 지금 구간 · 지급금액 크게, 다음 구간까지 막대 + 건수 두 개, 오른쪽 표
-  { const Y = 200 + 150 + IH + GAP, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col] = stc(stOf(P.openPt, P.target)), e = P.expect, o = P.open;
+  { const Y = 200 + 150 + IH + GAP + OFF, X = PAD, CWs = W - PAD * 2, L = X + 24, Rt = X + CWs - 24, [col] = stc(stOf(P.openPt, P.target)), e = P.expect, o = P.open;
     rr(X, Y, CWs, PH, 14, IC.card); x.save(); x.beginPath(); x.roundRect(X, Y, CWs, PH, 14); x.clip(); x.fillStyle = col; x.fillRect(X, Y, CWs, 6); x.restore();
     text('매출UP Point', L, Y + 42, FONT(700, 21), IC.ink); text('TV 기본 2P · 추가 1P · M/U 2P', Rt, Y + 42, FONT(400, 15), IC.soft, 'right');
     const half = (CWs - 48 - 40) / 2;
@@ -1466,10 +1535,18 @@ $('imgBtn').addEventListener('click', async () => {
   } catch (e) { msg(e && e.code === 'declined' ? '내려받기를 취소했어요. 화면에 뜬 이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요.' : '바로 내려받지는 못했어요. 화면에 뜬 이미지를 길게 누르거나 오른쪽 클릭해서 저장하세요.', !(e && e.code === 'declined')); }
 });
 function reportText() {
-  const I = R.internet, M = R.mu, P = R.point, W = R.winter, p = prevSnap(R.month);
+  const BASE = getBase(), p = BASE && BASE !== 'loading' ? C.snapshot(BASE.report) : null;
+  const I = R.internet, M = R.mu, P = R.point, W = R.winter;
   const d = (now, k) => (p && p[k] !== undefined ? ' (기존대비 ' + (now - p[k] >= 0 ? '+' : '') + (now - p[k]) + ')' : '');
   const L = [];
   L.push('● KT 그레이드 달성율 (' + R.month + '-01 ~ ' + R.asOf + ')', '');
+  if (BASE && BASE !== 'loading') {
+    L.push('■ 어제(' + dayLabel(BASE.date) + ' 보고) 대비');
+    const keys = ['실개통', '가설', '개통예상'];
+    compareRows(BASE).filter((r) => (r.group === '인터넷' && keys.includes(r.label)) || (r.group === 'M/U' && r.label === '개통예상') || (r.group === '매출UP' && r.label === '예상 Point') || (r.group === 'TV' && r.label === '실개통'))
+      .forEach((r) => L.push((r.group === '인터넷' ? '인터넷 ' : r.group + ' ') + r.label + ' ' + f1(r.now) + r.unit + ' (' + diffTxt(r.now, r.prev) + (rateTxt(r.now, r.prev) ? ', ' + rateTxt(r.now, r.prev) : '') + ')'));
+    L.push('');
+  }
   L.push('■ KT 인터넷 목표 ' + f0(I.target) + '건');
   L.push('온라인 개통 ' + I.online.open + d(I.online.open, 'online') + ' / 가설 ' + I.online.wait + d(I.online.wait, 'onlineWait') + ' → 예상 ' + I.online.total);
   L.push('도매 개통 ' + I.whole.open + d(I.whole.open, 'whole') + ' / 가설 ' + I.whole.wait + d(I.whole.wait, 'wholeWait') + ' → 예상 ' + I.whole.total);
