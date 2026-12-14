@@ -278,6 +278,46 @@
     }
    },
    "savedAt": "2026. 12. 14. 오후 6:15:39"
+  },
+  {
+   "month": "2026-12",
+   "asOf": "2026-12-13",
+   "online": 190,
+   "onlineWait": 43,
+   "whole": 624,
+   "wholeWait": 137,
+   "inetOpen": 814,
+   "tvOpen": 652,
+   "allgOpen": 334,
+   "inetTotal": 948,
+   "tvMain": 569,
+   "tvExtra": 83,
+   "mu": 325,
+   "muWait": 266,
+   "muTotal": 458,
+   "openPt": 1871,
+   "expectPt": 2340,
+   "allg": {
+    "2026-12": {
+     "main": 206,
+     "mainWait": 93,
+     "extra": 1,
+     "extraWait": 0,
+     "upMain": 0,
+     "upMainWait": 0,
+     "upExtra": 0,
+     "upExtraWait": 0
+    }
+   },
+   "winter": {
+    "2026-12": {
+     "internet": 894,
+     "g1": 154,
+     "tv": 732,
+     "allg": 341
+    }
+   },
+   "savedAt": "2026. 12. 14. 오후 6:17:09"
   }
  ]
 }
