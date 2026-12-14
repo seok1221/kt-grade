@@ -420,11 +420,10 @@ table.pol .empty{background:#f7f8fa}
     const have = { wiredOpen: wOpen.length > 0, wiredRecv: wRecv.length > 0, wirelessOpen: mOpen.length > 0, wirelessRecv: mRecvAll.length > 0 };
     const R = S.rates;
 
-    // 가설(아직 실개통에 안 잡힌 건) = 접수완료 + 해지(철회)중 + 개통 파일 마지막 날 뒤에 개통된 건
-    // 가설 파일을 개통 파일보다 늦게 받으면 그사이 개통된 건이 '개통완료'로 바뀌어 어디에도 안 잡히던 문제 (사용자 확인 2026-12-11:
-    // 12/10 개통 파일 + 12/11 가설 파일 → 온라인 접수완료 57 + 12/11 개통 16 = 73, 도매 184 + 46 + 철회중 1 = 231)
-    const cutW = (pick('wired-open', M)[0] || {}).to || asOf;
-    const waitW = (r) => waiting(r) || r.status === '해지(철회)중' || (done(r) && r.open > cutW);
+    // 가설 = 유선 가설 파일에서 상부점 두 개(도매 · 온라인) · 개통상태 '접수완료'인 건만 (사용자 확인 2026-12-14: 온라인 43 · 도매 137)
+    // (12-11에 '개통 파일 뒤 개통 건 · 철회중'도 더했던 규칙은 사용자가 바꿈 → 뺌)
+    const cutW = (pick('wired-open', M)[0] || {}).to || asOf;   // TV 모든G 정책의 개통/대기 나눔에만 씀
+    const waitW = (r) => waiting(r);
 
     // 1) 인터넷 목표
     const inet = {};
