@@ -1,1 +1,19 @@
-[]
+[
+ {
+  "date": "2026-12-14",
+  "name": "",
+  "savedAt": "2026. 12. 14. 오후 6:14:03",
+  "asOf": "2026-12-13",
+  "month": "2026-12",
+  "sum": {
+   "inetTotal": 948,
+   "inetOpen": 814,
+   "online": 190,
+   "whole": 624,
+   "muTotal": 458,
+   "muPay": 5175,
+   "expectPt": 2340,
+   "pointPay": 2000
+  }
+ }
+]
