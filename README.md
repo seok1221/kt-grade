@@ -8,15 +8,18 @@
 3. [오늘 보고 저장] · [이미지로 저장] · [보고 문구 복사]를 누르면 오늘 날짜로 이 저장소에 기록이 남아요.
 4. '날짜별 보고 기록'에서 지난 보고를 누구나 다시 볼 수 있어요.
 
-## 저장 권한 (토큰)
-- 보기는 누구나, **저장 · 수정 · 지우기는 저장 토큰을 넣은 브라우저만** 돼요.
-- 토큰 만들기: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token
-  - Repository access: **Only select repositories → `seok1221/kt-grade`**
-  - Permissions → Repository permissions → **Contents: Read and write**
-- 페이지의 [저장 토큰 넣기]에 붙여 넣으면 그 브라우저에만 보관돼요. PC가 초기화되면 다시 넣어요.
-- 토큰을 같이 일하는 분께 나눠 주면 그분도 저장할 수 있어요. 토큰이 새면 GitHub에서 바로 지우고 새로 만들어요.
+## 저장 권한 — '모두에게 열기'
+- 기록은 비공개 저장소 **`seok1221/kt-grade-data`**에 있어요.
+- 주인이 한 번 **[모두에게 열기]**를 해 두면, 링크를 받은 누구나 아무것도 넣지 않고 저장 · 수정 · 지우기 · 엑셀 넣기를 할 수 있어요.
+  1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token
+     - Repository access: **Only select repositories → `kt-grade-data` 하나만**
+     - Permissions → Repository permissions → **Contents: Read and write**
+  2. 페이지에서 [토큰 바꾸기/관리] → **모두에게 열기** 칸에 붙여 넣기 (이 브라우저에 kt-grade 쓰기 권한 개인 토큰이 들어 있어야 버튼이 보여요)
+- 이 열쇠는 `share.json`에 뒤섞여 들어가요. 마음먹은 사람은 꺼낼 수 있지만 **kt-grade-data 하나만** 고칠 수 있어요(앱은 못 고침).
+- 잘못 지우거나 고친 기록은 kt-grade-data의 커밋 기록에서 되돌릴 수 있어요. 막고 싶으면 [모두에게 닫기] 후 GitHub에서 그 토큰을 지워요.
 
 ## 저장소 안
 - `index.html` — 앱 (만드는 곳: `seok1221/company-messenger` 저장소의 `grade/` · `scripts/build-grade-page.js --github seok1221/kt-grade`)
-- `data/index.json` — 기록 목록, `data/reports/<보고일>.json` — 그날 보고서(건수만, 고객 정보 없음), `data/state.json` — 설정 · 직전대비
-- 이 저장소는 **공개**라서 기록의 건수 · 금액은 인터넷의 누구나 볼 수 있어요 (고객 정보는 들어 있지 않음)
+- `data/` — 기록을 kt-grade-data로 옮기기 전 사본 ('모두에게 열기' 전까지 보기용). 지금 기록은 `seok1221/kt-grade-data`
+- `share.json` — '모두에게 열기' 열쇠 (뒤섞인 값)
+- 이 저장소(앱)는 **공개**, 기록 저장소(kt-grade-data)는 **비공개**예요. 기록은 앱을 통해서만 보여요

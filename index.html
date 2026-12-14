@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"}; window.GRADE_BUILD = "20261214092129";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261214094554";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -146,6 +146,7 @@ tr.sum td{font-weight:700}
 @media(max-width:980px){.card.inet{grid-column:span 2}}
 @media(max-width:640px){.card.inet{grid-column:auto}.inet2{grid-template-columns:minmax(0,1fr)}}
 .card.w2{grid-column:span 2}
+.tokshare{border:1.5px solid var(--green);border-radius:10px;padding:10px 12px;display:grid;gap:6px;background:var(--card)}
 .cmp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .cmp.none{padding:10px 16px}
 .cmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 18px;margin-top:8px}
@@ -640,14 +641,29 @@ let db = null, canWrite = true;
 const LS = 'kt-grade-state', LSR = 'kt-grade-reports', LST = 'kt-grade-gh-token';
 const GH = window.GRADE_GH || null;
 let dbStatus = 'wait', dbError = '';   // wait · ok · none · error · view(GitHub 보기 전용)
-let ghToken = ''; try { ghToken = localStorage.getItem(LST) || ''; } catch (e) {}
+// 열쇠 두 가지: myToken = 이 브라우저에 넣은 개인 열쇠 · ghToken = 기록을 읽고 쓸 때 쓰는 열쇠(개인 열쇠가 기록 저장소를 못 쓰면 '모두에게 열기' 열쇠)
+// '모두에게 열기'(2026-12-14 사용자 요청: 링크 받은 누구나 저장 · 수정 · 지우기 · 업로드): 앱 저장소의 share.json에 기록 저장소 전용 열쇠를 뒤섞어 넣어 둠
+let myToken = ''; try { myToken = localStorage.getItem(LST) || ''; } catch (e) {}
+let ghToken = myToken, shareToken = '', myAppPush = false;
+const DATA_REPO = GH ? (GH.dataRepo || GH.repo) : '';
+const MIX = 'kt-grade-share';
+const mixTok = (t) => btoa(Array.from(t).map((c, i) => String.fromCharCode(c.charCodeAt(0) ^ MIX.charCodeAt(i % MIX.length))).join('')).split('').reverse().join('');
+const unmixTok = (m) => Array.from(atob(m.split('').reverse().join(''))).map((c, i) => String.fromCharCode(c.charCodeAt(0) ^ MIX.charCodeAt(i % MIX.length))).join('');
+async function repoPush(repo, tok) {   // 이 열쇠로 그 저장소에 쓸 수 있는지
+  if (!tok) return false;
+  try { const r = await fetch('https://api.github.com/repos/' + GH.owner + '/' + repo, { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok }, cache: 'no-store' }); if (!r.ok) return false; const j = await r.json(); return !!(j.permissions && j.permissions.push); } catch (e) { return false; }
+}
+async function loadShare() {
+  try { const r = await fetch('share.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return ''; const j = await r.json(); return j && j.k ? unmixTok(j.k) : ''; } catch (e) { return ''; }
+}
 const b64 = (str) => btoa(unescape(encodeURIComponent(str)));
 const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
-function ghApi(path, opt) {
+function ghApi(path, opt) {   // 기록 저장소(DATA_REPO)에, opt.repo · opt.tok로 바꿀 수 있음
   opt = opt || {};
-  const h = { Accept: 'application/vnd.github+json' }; if (ghToken) h.Authorization = 'Bearer ' + ghToken;
+  const tok = opt.tok !== undefined ? opt.tok : ghToken;
+  const h = { Accept: 'application/vnd.github+json' }; if (tok) h.Authorization = 'Bearer ' + tok;
   if (opt.body) h['Content-Type'] = 'application/json';
-  return fetch('https://api.github.com/repos/' + GH.owner + '/' + GH.repo + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
+  return fetch('https://api.github.com/repos/' + GH.owner + '/' + (opt.repo || DATA_REPO) + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
 }
 async function ghRead(file) {   // 없으면 null
   if (ghToken) {
@@ -655,6 +671,7 @@ async function ghRead(file) {   // 없으면 null
     if (r.status === 404) return null; if (!r.ok) throw new Error('GitHub 읽기 ' + r.status);
     const j = await r.json(); return JSON.parse(unb64(j.content));
   }
+  // 열쇠가 없으면 앱 주소의 data/ (기록 저장소로 옮기기 전 사본)를 읽어요 — '모두에게 열기' 전까지 보기용
   const r = await fetch(file + '?t=' + Date.now(), { cache: 'no-store' });   // 누구나: Pages 주소에서
   if (r.status === 404) return null; if (!r.ok) throw new Error('읽기 ' + r.status);
   return r.json();
@@ -711,9 +728,9 @@ const store = {
 const shared = () => !!(GH || db);   // 다른 PC와 같이 보는 저장소인지
 function storeNote() {
   const el = $('storeNote'); if (!el) return;
-  const tokenBtn = GH ? ' <button type="button" class="tokbtn" id="tokBtn">' + (ghToken ? '토큰 바꾸기' : '저장 토큰 넣기') + '</button>' : '';
+  const tokenBtn = GH ? ' <button type="button" class="tokbtn" id="tokBtn">' + (shareToken ? '관리' : myToken ? '토큰 바꾸기' : '저장 토큰 넣기') + '</button>' : '';
   el.className = 'store ' + (dbStatus === 'view' ? 'wait' : dbStatus);
-  const t = dbStatus === 'ok' ? (GH ? 'GitHub 저장소에 저장돼요 — 이 주소를 여는 누구나 같은 기록을 봐요' : 'claude.ai에 저장돼요 — 다른 PC에서 열어도 같은 기록이 보여요')
+  const t = dbStatus === 'ok' ? (GH ? (shareToken && ghToken === shareToken ? '누구나 저장 · 수정 · 지우기 할 수 있어요 — 기록은 GitHub 저장소에 남아요' : 'GitHub 저장소에 저장돼요 — 이 주소를 여는 누구나 같은 기록을 봐요') : 'claude.ai에 저장돼요 — 다른 PC에서 열어도 같은 기록이 보여요')
     : dbStatus === 'view' ? '보기 전용 — 기록은 누구나 볼 수 있고, 저장하려면 저장 토큰을 넣어 주세요'
     : dbStatus === 'wait' ? '저장 공간에 연결하는 중…'
     : dbStatus === 'error' ? '⚠ 저장 공간에 저장하지 못했어요 (' + dbError + ')'
@@ -725,10 +742,12 @@ async function loadState() {
   storeNote();
   if (GH) {
     canWrite = false; dbStatus = 'view';
-    if (ghToken) {
-      try { const r = await ghApi(''); const j = r.ok ? await r.json() : null; canWrite = !!(j && j.permissions && j.permissions.push); dbStatus = canWrite ? 'ok' : 'error'; if (!canWrite) dbError = r.ok ? '이 토큰엔 쓰기 권한이 없어요' : '토큰이 맞지 않아요 (' + r.status + ')'; }
-      catch (e) { dbStatus = 'error'; dbError = '연결 실패'; }
-    }
+    shareToken = await loadShare();
+    const mine = await repoPush(DATA_REPO, myToken);
+    myAppPush = DATA_REPO === GH.repo ? mine : await repoPush(GH.repo, myToken);
+    ghToken = mine ? myToken : shareToken;
+    if (ghToken) { canWrite = mine || await repoPush(DATA_REPO, shareToken); dbStatus = canWrite ? 'ok' : 'error'; if (!canWrite) dbError = '열쇠가 맞지 않거나 기간이 끝났어요'; }
+    else if (myToken && !myAppPush) { dbStatus = 'error'; dbError = '넣은 토큰이 맞지 않아요'; }
   } else {
     try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
     dbStatus = db ? 'ok' : 'none';
@@ -782,7 +801,7 @@ async function saveReport(silent) {
   }
   storeNote(); renderHistory();
   if (!shared()) { msg('⚠ 저장 공간에 연결되지 않아 이 브라우저에만 저장했어요.', true); return true; }
-  if (!silent) msg(dayLabel(date) + ' 보고를 ' + (old ? '새 내용으로 덮어 저장했어요.' : '저장했어요. 위 \'날짜별 보고 기록\'에서 언제든 다시 볼 수 있어요.') + (GH ? ' (GitHub 페이지에 반영되기까지 1~2분 걸릴 수 있어요)' : ''));
+  if (!silent) msg(dayLabel(date) + ' 보고를 ' + (old ? '새 내용으로 덮어 저장했어요.' : '저장했어요. 위 \'날짜별 보고 기록\'에서 언제든 다시 볼 수 있어요.'));
   return true;
 }
 async function deleteReport(date) {
@@ -823,23 +842,41 @@ document.addEventListener('click', async (e) => {
   let f = $('tokForm');
   if (f) { f.remove(); return; }
   f = document.createElement('div'); f.id = 'tokForm'; f.className = 'tokform';
-  f.innerHTML = '<p class="note">GitHub에서 <b>' + esc(GH.owner + '/' + GH.repo) + '</b> 저장소 하나에만 <b>Contents: Read and write</b> 권한을 준 토큰을 넣어 주세요. ' +
+  const shareHtml = myAppPush ? '<div class="tokshare"><b>모두에게 열기</b> — 링크를 받은 누구나 아무것도 넣지 않고 저장 · 수정 · 지우기를 하게 해요.' +
+      '<p class="note">GitHub에서 <b>' + esc(GH.owner + '/' + DATA_REPO) + '</b> 저장소 <b>하나만</b> 고르고 <b>Contents: Read and write</b>를 준 새 토큰을 넣어 주세요. 이 열쇠는 앱 안에 들어가서 마음먹은 사람은 꺼낼 수 있지만, 기록 저장소 말고는 아무것도 못 해요. 기록은 GitHub 이력에서 되돌릴 수 있어요.</p>' +
+      '<div class="tokrow"><input type="password" id="shareIn" class="hin wide" placeholder="github_pat_… (' + esc(DATA_REPO) + ' 전용)" autocomplete="off" aria-label="모두에게 열기 토큰"><button type="button" class="main" id="shareSave">' + (shareToken ? '열쇠 바꾸기' : '모두에게 열기') + '</button>' + (shareToken ? '<button type="button" id="shareDel">모두에게 닫기</button>' : '') + '</div><p class="note" id="shareMsg"></p></div>' : '';
+  f.innerHTML = shareHtml + '<p class="note">개인 토큰: GitHub에서 <b>' + esc(GH.owner + '/' + GH.repo) + (DATA_REPO !== GH.repo ? ', ' + esc(DATA_REPO) : '') + '</b> 저장소에 <b>Contents: Read and write</b> 권한을 준 토큰을 넣어 주세요. ' +
     '<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">토큰 만들기</a> · 토큰은 이 브라우저에만 저장되고 화면에 다시 보이지 않아요.</p>' +
-    '<div class="tokrow"><input type="password" id="tokIn" class="hin wide" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub 토큰"><button type="button" class="main" id="tokSave">확인 후 저장</button>' + (ghToken ? '<button type="button" id="tokDel">토큰 지우기</button>' : '') + '</div><p class="note" id="tokMsg"></p>';
+    '<div class="tokrow"><input type="password" id="tokIn" class="hin wide" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub 토큰"><button type="button" class="main" id="tokSave">확인 후 저장</button>' + (myToken ? '<button type="button" id="tokDel">토큰 지우기</button>' : '') + '</div><p class="note" id="tokMsg"></p>';
   $('storeNote').after(f); $('tokIn').focus();
 });
 document.addEventListener('click', async (e) => {
-  if (e.target.id === 'tokDel') { ghToken = ''; try { localStorage.removeItem(LST); } catch (er) {} $('tokForm').remove(); await loadState(); msg('토큰을 지웠어요. 이제 이 브라우저는 보기 전용이에요.'); }
+  if (e.target.id === 'tokDel') { myToken = ''; try { localStorage.removeItem(LST); } catch (er) {} $('tokForm').remove(); await loadState(); msg('개인 토큰을 지웠어요.'); }
+  if (e.target.id === 'shareSave') {
+    const t = $('shareIn').value.trim(); if (!t) { $('shareMsg').textContent = '토큰을 넣어 주세요.'; return; }
+    $('shareMsg').textContent = '확인하는 중…';
+    try {
+      if (!(await repoPush(DATA_REPO, t))) throw new Error('이 토큰으로는 ' + DATA_REPO + '에 쓸 수 없어요');
+      if (await repoPush(GH.repo, t) && DATA_REPO !== GH.repo) throw new Error('이 토큰은 앱 저장소(' + GH.repo + ')까지 고칠 수 있어요. ' + DATA_REPO + ' 하나만 고른 토큰을 만들어 주세요');
+      const sha = await (async () => { const r = await ghApi('/contents/share.json?ref=' + GH.branch, { repo: GH.repo, tok: myToken }); return r.ok ? (await r.json()).sha : undefined; })();
+      const r = await ghApi('/contents/share.json', { repo: GH.repo, tok: myToken, method: 'PUT', body: { message: '모두에게 열기', branch: GH.branch, sha, content: b64(JSON.stringify({ v: 1, repo: DATA_REPO, k: mixTok(t) })) } });
+      if (!r.ok) throw new Error('앱 저장소에 쓰지 못했어요 (' + r.status + ')');
+      shareToken = t; $('tokForm').remove(); await loadState(); msg('모두에게 열었어요. 1~2분 뒤부터 링크를 연 누구나 저장 · 수정 · 지우기를 할 수 있어요.');
+    } catch (er) { $('shareMsg').textContent = '⚠ ' + (er.message || er); }
+    return;
+  }
+  if (e.target.id === 'shareDel') {
+    try { const r0 = await ghApi('/contents/share.json?ref=' + GH.branch, { repo: GH.repo, tok: myToken }); if (r0.ok) { const sha = (await r0.json()).sha; await ghApi('/contents/share.json', { repo: GH.repo, tok: myToken, method: 'DELETE', body: { message: '모두에게 닫기', sha, branch: GH.branch } }); }
+      shareToken = ''; $('tokForm').remove(); await loadState(); msg('모두에게 닫았어요. GitHub에서 그 토큰도 지워 주세요(설정 → Fine-grained tokens).'); }
+    catch (er) { $('shareMsg').textContent = '⚠ ' + (er.message || er); }
+    return;
+  }
   if (e.target.id !== 'tokSave') return;
   const t = $('tokIn').value.trim(); if (!t) { $('tokMsg').textContent = '토큰을 넣어 주세요.'; return; }
   $('tokMsg').textContent = '확인하는 중…';
-  const keep = ghToken; ghToken = t;
-  try {
-    const r = await ghApi(''); const j = r.ok ? await r.json() : null;
-    if (!(j && j.permissions && j.permissions.push)) throw new Error(r.ok ? '이 토큰엔 이 저장소 쓰기 권한이 없어요' : '토큰이 맞지 않아요 (' + r.status + ')');
-    try { localStorage.setItem(LST, t); } catch (er) {}
-    $('tokForm').remove(); await loadState(); msg('토큰을 확인했어요. 이제 이 브라우저에서 저장할 수 있어요.');
-  } catch (er) { ghToken = keep; $('tokMsg').textContent = '⚠ ' + (er.message || er); }
+  if (!(await repoPush(DATA_REPO, t)) && !(await repoPush(GH.repo, t))) { $('tokMsg').textContent = '⚠ 토큰이 맞지 않거나 이 저장소들에 쓰기 권한이 없어요'; return; }
+  try { localStorage.setItem(LST, t); } catch (er) {}
+  myToken = t; $('tokForm').remove(); await loadState(); msg('토큰을 확인했어요.');
 });
 
 // ───── 파일 읽기 (ExcelJS는 처음 넣을 때 불러옴) ─────
