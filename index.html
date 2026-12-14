@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261214094554";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261214095553";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -857,7 +857,7 @@ document.addEventListener('click', async (e) => {
     $('shareMsg').textContent = '확인하는 중…';
     try {
       if (!(await repoPush(DATA_REPO, t))) throw new Error('이 토큰으로는 ' + DATA_REPO + '에 쓸 수 없어요');
-      if (await repoPush(GH.repo, t) && DATA_REPO !== GH.repo) throw new Error('이 토큰은 앱 저장소(' + GH.repo + ')까지 고칠 수 있어요. ' + DATA_REPO + ' 하나만 고른 토큰을 만들어 주세요');
+      // (공개 저장소는 GitHub가 열쇠 범위가 아니라 계정 권한을 돌려줘서 '앱 저장소까지 되는지'는 여기서 알 수 없어요 → 안내 문구로만 부탁)
       const sha = await (async () => { const r = await ghApi('/contents/share.json?ref=' + GH.branch, { repo: GH.repo, tok: myToken }); return r.ok ? (await r.json()).sha : undefined; })();
       const r = await ghApi('/contents/share.json', { repo: GH.repo, tok: myToken, method: 'PUT', body: { message: '모두에게 열기', branch: GH.branch, sha, content: b64(JSON.stringify({ v: 1, repo: DATA_REPO, k: mixTok(t) })) } });
       if (!r.ok) throw new Error('앱 저장소에 쓰지 못했어요 (' + r.status + ')');
