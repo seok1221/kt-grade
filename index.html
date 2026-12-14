@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"};</script>
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","branch":"main"}; window.GRADE_BUILD = "20261214090057";
+(function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+  if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
+  u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
 <title>KT 그레이드 달성률</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
