@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261215045718";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261215061343";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -223,7 +223,7 @@ table.pol .empty{background:#f7f8fa}
   <div class="head">
     <div>
       <h1>KT 그레이드 달성률</h1>
-      <p class="sub" id="period">고객목록 엑셀 4개를 넣으면 보고서가 바로 만들어져요.</p>
+      <p class="sub" id="period">유선 가설 · 무선 가설 엑셀 2개를 넣으면 보고서가 바로 만들어져요.</p>
     </div>
     <div class="btns">
       <button class="main" id="saveBtn" disabled>오늘 보고 저장</button>
@@ -233,13 +233,13 @@ table.pol .empty{background:#f7f8fa}
   </div>
   <div class="files" id="drop" title="엑셀을 여기에 끌어 놓아도 돼요">
     <button id="pick">엑셀 넣기</button>
-    <span class="chip" id="s-wired-open">유선 개통</span>
-    <span class="chip" id="s-wired-recv">유선 접수</span>
-    <span class="chip" id="s-wireless-open">무선 개통</span>
-    <span class="chip" id="s-wireless-recv">무선 접수</span>
+    <span class="chip" id="s-wired-recv">유선 가설</span>
+    <span class="chip" id="s-wireless-recv">무선 가설</span>
+    <span class="chip" id="s-wired-open" hidden>유선 개통</span>
+    <span class="chip" id="s-wireless-open" hidden>무선 개통</span>
   </div>
   <input type="file" id="file" accept=".xlsx" multiple hidden>
-  <div class="msg" id="msg" role="status">여러 개를 한 번에 넣어도 알아서 나눠요. 고객 정보는 이 화면 안에서만 읽어요.</div>
+  <div class="msg" id="msg" role="status">유선 · 무선 가설 파일(접수일 지난달 1일~어제)을 한 번에 넣으세요. 개통일이 이번 달인 건은 실개통, 접수완료 건은 가설로 알아서 나눠요. 고객 정보는 이 화면 안에서만 읽어요.</div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
@@ -251,7 +251,7 @@ table.pol .empty{background:#f7f8fa}
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap" id="report">
-  <div class="empty" id="empty">아직 넣은 파일이 없어요. [엑셀 넣기]로 유선 개통 · 유선 접수 · 무선 개통 · 무선 접수 4개를 넣어 주세요.</div>
+  <div class="empty" id="empty">아직 넣은 파일이 없어요. [엑셀 넣기]로 <b>유선 가설 · 무선 가설</b> 파일 2개(접수일 지난달 1일~어제)를 넣어 주세요.</div>
   <div id="out" hidden></div>
 </div></div>
 
@@ -387,10 +387,11 @@ table.pol .empty{background:#f7f8fa}
     const opened = recs.every((r) => /개통완료|해지/.test(r.status) && r.open);
     const basis = opened ? 'open' : 'recv';
     const dates = recs.map((r) => (basis === 'open' ? r.open : r.recv)).filter(Boolean).sort();
-    return { kind: wireless ? 'wireless' : 'wired', basis, month: mostMonth(dates),
+    // 달 = 가장 늦은 날짜의 달 (11월~어제가 한 파일에 같이 들어오는 가설 파일 기준, 2026-12-15)
+    return { kind: wireless ? 'wireless' : 'wired', basis, month: monthOf(dates[dates.length - 1] || ''),
       from: dates[0] || '', to: dates[dates.length - 1] || '', count: recs.length };
   }
-  const KIND_LABEL = { 'wired-open': '유선 개통', 'wired-recv': '유선 접수', 'wireless-open': '무선 개통', 'wireless-recv': '무선 접수' };
+  const KIND_LABEL = { 'wired-open': '유선 개통', 'wired-recv': '유선 가설', 'wireless-open': '무선 개통', 'wireless-recv': '무선 가설' };
 
   // ───── 건 고르기 ─────
   const isInternet = (r) => r.product === 'KT_인터넷';
@@ -415,20 +416,25 @@ table.pol .empty{background:#f7f8fa}
     const info = files.map((f) => Object.assign({ name: f.name }, classify(f.recs), { recs: f.recs }));
     const pick = (key, month) => info.filter((f) => f.kind + '-' + f.basis === key && (!month || f.month === month));
     const months = info.map((f) => f.month).filter(Boolean).sort();
-    const M = opts.month || (pick('wired-open')[0] || {}).month || months[months.length - 1] || '';
+    const M = opts.month || months[months.length - 1] || '';
     const all = (key, month) => [].concat(...pick(key, month).map((f) => f.recs));
 
-    // 기준일: 이번 달 파일 중 가장 늦은 날
+    // 기준일: 파일 중 가장 늦은 날 (가설 파일은 접수일 기준 = 어제)
     const asOf = info.filter((f) => f.month === M).map((f) => f.to).sort().pop() || (M ? M + '-01' : '');
     const monthDays = M ? workdaysIn(M) : 0;
     const workdays = S.workdaysLeft === null || S.workdaysLeft === undefined || S.workdaysLeft === '' ? (asOf ? workdaysAfter(asOf) : 0) : Number(S.workdaysLeft);
 
-    // 유선: 개통은 개통 파일(없으면 접수 파일 중 이번 달 개통일), 가설은 이번 달 접수 파일
+    // 받는 파일 (2026-12-15 사용자 기준): 유선 가설 · 무선 가설 두 개, 접수일 지난달(11월)~어제가 한 파일에.
+    //  - 실개통 = 그 파일에서 '개통일이 이번 달'인 개통완료 건 (따로 개통 파일을 넣으면 그걸 씀)
+    //  - 가설 = 그 파일의 접수완료 건 전부 (11월 · 12월 접수 모두 — 아직 개통 안 된 건)
+    //  - TV 모든G · 동절기 = 접수일 달별로 나눠서
     const oursW = (r) => S.uppers.includes(r.upper);
     const wired = (key, month) => all(key, month).filter(oursW);
+    const wRecvAll = wired('wired-recv');
+    const byRecv = (month) => wRecvAll.filter((r) => monthOf(r.recv) === month);
     let wOpen = wired('wired-open', M);
-    const wRecv = wired('wired-recv', M);
-    if (!pick('wired-open', M).length) wOpen = [].concat(...pick('wired-recv').map((f) => f.recs)).filter((r) => oursW(r) && done(r) && monthOf(r.open) === M);
+    const wRecv = wRecvAll;
+    if (!pick('wired-open', M).length) wOpen = wRecvAll.filter((r) => done(r) && monthOf(r.open) === M);
     let mOpen = all('wireless-open', M);
     const mRecvAll = all('wireless-recv');
     if (!pick('wireless-open', M).length) mOpen = mRecvAll.filter((r) => done(r) && monthOf(r.open) === M);
@@ -438,7 +444,7 @@ table.pol .empty{background:#f7f8fa}
 
     // 가설 = 유선 가설 파일에서 상부점 두 개(도매 · 온라인) · 개통상태 '접수완료'인 건만 (사용자 확인 2026-12-14: 온라인 43 · 도매 137)
     // (12-11에 '개통 파일 뒤 개통 건 · 철회중'도 더했던 규칙은 사용자가 바꿈 → 뺌)
-    const cutW = (pick('wired-open', M)[0] || {}).to || asOf;   // TV 모든G 정책의 개통/대기 나눔에만 씀
+    const cutW = (pick('wired-open', M)[0] || {}).to || '9999-12-31';   // TV 모든G 정책: 개통 파일을 따로 넣었을 때만 그 뒤 개통을 대기로
     const waitW = (r) => waiting(r);
 
     // 1) 인터넷 목표
@@ -541,7 +547,7 @@ table.pol .empty{background:#f7f8fa}
     const A = S.allg;
     const part = (open, wait, rate) => { const expect = floor(wait * rate); return { open, wait, expect, total: open + expect }; };
     const allgFor = (month) => {
-      const list = wired('wired-recv', month).filter((r) => !/^단독/.test(r.set));
+      const list = byRecv(month).filter((r) => !/^단독/.test(r.set));
       let g, fromSaved = false;
       if (list.length) {
         const tv = list.filter((r) => isTv(r) && isAllG(r));
@@ -570,7 +576,7 @@ table.pol .empty{background:#f7f8fa}
       // 동절기 = '가번 생성된' 접수 건: 가입번호가 있는 건 (취소돼도 가번이 나왔으면 들어감, 보류 · 가번 없는 취소는 빠짐), 해지(철회)는 뺌
       // (사용자 확인 2026-12-11: 12월 인터넷 793 · 1G 137 · TV 647 · 모든G 309 — 이 규칙으로 792 · 137 · 647 · 311)
       // 가입번호 칸이 없는 파일이면 예전처럼 취소 · 반품 뺀 건
-      const list = wired('wired-recv', month).filter((r) => (r.gaBun === null ? !dead(r) : r.gaBun) && !/해지/.test(r.status));
+      const list = byRecv(month).filter((r) => (r.gaBun === null ? !dead(r) : r.gaBun) && !/해지/.test(r.status));
       if (!list.length) return opts.saved && opts.saved[month] && opts.saved[month].winter ? Object.assign({ fromSaved: true }, opts.saved[month].winter) : null;
       const internet = count(list, isInternet), g1 = count(list, (r) => isInternet(r) && is1G(r));
       const tv = count(list, isTv), allG = count(list, (r) => (isTv(r) && isAllG(r)) || isTvUpsell(r));
@@ -600,6 +606,8 @@ table.pol .empty{background:#f7f8fa}
       const tvM = per(wOpen, (r) => isTv(r) && !isExtra(r) && done(r) && channel(r) !== 'etc');
       const tvE = per(wOpen, (r) => isTv(r) && isExtra(r) && done(r) && channel(r) !== 'etc');
       daily.pt = {}; for (const d of daily.days) { const v = (tvM[d.date] || 0) * P.tvMain + (tvE[d.date] || 0) * P.tvExtra + (daily.mu[d.date] || 0) * P.mu; if (v) daily.pt[d.date] = v; }
+      // 그래프를 어디까지 그릴지: 기준일(어제)과 실제 개통이 있는 마지막 날 중 늦은 날 (오늘 개통된 건도 실개통에 들어가니까)
+      daily.until = [asOf].concat(Object.keys(daily.inet), Object.keys(daily.mu)).sort().pop();
     }
     return { month: M, asOf, workdays, monthDays, pace, daily, files: info.map(({ recs, ...f }) => f), have, internet, status, mu, point, allg, winter };
   }
@@ -1055,7 +1063,7 @@ function card(o) {
 
 function cum(series) {   // 그달 1일부터 기준일까지 누적
   const out = []; let c = 0;
-  for (const d of R.daily.days) { if (d.date > R.asOf) break; c += (series && series[d.date]) || 0; out.push(c); }
+  for (const d of R.daily.days) { if (d.date > (R.daily.until || R.asOf)) break; c += (series && series[d.date]) || 0; out.push(c); }
   return out;
 }
 function paceAt(target) { return Math.round(target * R.pace); }
@@ -1200,7 +1208,8 @@ function render() {
     const f = files.filter((x) => x.kind + '-' + x.basis === k).sort((a, b) => (a.month < b.month ? 1 : -1));
     const el = $('s-' + k);
     el.classList.toggle('ok', f.length > 0);
-    el.textContent = C.KIND_LABEL[k] + (f.length ? ' ' + f.map((x) => f0(x.count) + '건').join('·') : '');
+    if (/open/.test(k)) el.hidden = !f.length;   // 개통 파일은 따로 넣었을 때만 보여요 (가설 파일 안의 개통일로 실개통을 셈)
+    el.textContent = C.KIND_LABEL[k] + (f.length ? ' ' + f.map((x) => f0(x.count) + '건 (' + md(x.from) + '~' + md(x.to) + ')').join('·') : '');
     el.title = f.map((x) => x.name + ' (' + x.from + '~' + x.to + ')').join('\n');
   }
   if (!files.length && !VIEW) { $('empty').hidden = false; $('out').hidden = true; ['saveBtn', 'imgBtn', 'copyBtn'].forEach((b) => ($(b).disabled = true)); return; }
@@ -1210,13 +1219,16 @@ function render() {
   const d = (now, k) => (p && p[k] !== undefined ? '직전 ' + delta(now, p[k]) : '');
   $('period').textContent = R.month + '-01 ~ ' + R.asOf + ' · 남은 영업일 ' + R.workdays + '일' + (p ? ' · ' + dayLabel(BASE.date) + ' 보고 대비' : '');
   const miss = [];
-  if (!R.have.wiredOpen) miss.push('유선 개통'); if (!R.have.wiredRecv) miss.push('유선 접수');
-  if (!R.have.wirelessOpen) miss.push('무선 개통'); if (!R.have.wirelessRecv) miss.push('무선 접수');
+  if (!R.have.wiredRecv && !R.have.wiredOpen) miss.push('유선 가설'); if (!R.have.wirelessRecv && !R.have.wirelessOpen) miss.push('무선 가설');
+  // 가설 파일이 지난달 1일부터 들어 있는지 (지난달 접수 · 이번 달 개통 건과 지난달 접수 가설을 놓치지 않게)
+  const prevStart = C.addMonths(R.month, -1) + '-01';
+  const shortF = (R.files || []).filter((f) => f.basis === 'recv' && f.from > prevStart.slice(0, 7) + '-07').map((f) => C.KIND_LABEL[f.kind + '-recv']);
 
   const inOpen0 = I.online.open + I.whole.open;
   let h = VIEW ? '<div class="viewbar"><div><b>' + dayLabel(VIEW.date) + (VIEW.name ? ' · ' + esc(VIEW.name) : '') + ' 저장한 보고</b>를 보고 있어요 · 데이터 기준 ' + esc(VIEW.asOf) + ' · 저장 ' + esc(VIEW.savedAt) + '</div><button type="button" id="viewBack">' + (files.length ? '오늘 화면으로' : '닫기') + '</button></div>' : '';
   h += '<p class="lead">인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen0) + '건 — 목표까지 하루 <b>' + f0(I.perDay) + '건</b> 더 필요해요</p>';
   if (miss.length) h += '<p class="note" style="color:var(--red);margin:-8px 0 14px">아직 안 넣은 파일: ' + miss.join(' · ') + ' — 그 부분은 0으로 계산돼요.</p>';
+  if (shortF.length) h += '<p class="note" style="color:var(--red);margin:-8px 0 14px">' + shortF.join(' · ') + ' 파일이 지난달 초부터 들어 있지 않아요. 접수일 ' + Number(prevStart.slice(5, 7)) + '월 1일~어제로 받아야 지난달 접수분의 이번 달 개통 · 가설이 빠지지 않아요.</p>';
   h += cmpSection(BASE);
   // 이번 달 실개통 (도매 · 온라인 상부점, 취소 · 해지 제외)
   const O = R.status.open;
@@ -1407,7 +1419,7 @@ function drawReport() {
     // 그래프: 누적 실개통(크게) + 오늘 자리 가설 예상 빗금 기둥 + 목표 페이스
     const days = R.daily.days, N = days.length, tot = days.filter((d) => d.wd).length || 1;
     let w = 0; const paceL = days.map((d) => { if (d.wd) w++; return c.target * w / tot; });
-    const cm = []; let acc = 0; for (const d of days) { if (d.date > R.asOf) break; acc += (c.series && c.series[d.date]) || 0; cm.push(acc); }
+    const cm = []; let acc = 0; for (const d of days) { if (d.date > (R.daily.until || R.asOf)) break; acc += (c.series && c.series[d.date]) || 0; cm.push(acc); }
     const now = cm.length ? cm[cm.length - 1] : 0;
     const gx0 = L, gx1 = Rt - 84, gy0 = Y + 140, gy1 = Y + 240, max = Math.max(c.target, c.expect, now) * 1.06;
     const px = (k) => gx0 + k / (N - 1) * (gx1 - gx0), py = (v) => gy1 - v / max * (gy1 - gy0);
@@ -1496,7 +1508,7 @@ function drawReport() {
     // 그래프 (왼쪽)
     const days = R.daily.days, N = days.length, totd = days.filter((d) => d.wd).length || 1;
     let w = 0; const pace = days.map((d) => { if (d.wd) w++; return I.target * w / totd; });
-    const cumx = (sr) => { const o = []; let a = 0; for (const d of days) { if (d.date > R.asOf) break; a += (sr && sr[d.date]) || 0; o.push(a); } return o; };
+    const cumx = (sr) => { const o = []; let a = 0; for (const d of days) { if (d.date > (R.daily.until || R.asOf)) break; a += (sr && sr[d.date]) || 0; o.push(a); } return o; };
     const cw = cumx(R.daily.whole), co = cumx(R.daily.online), ctt = cw.map((v, k) => v + (co[k] || 0)), now = ctt.length ? ctt[ctt.length - 1] : 0, k0 = ctt.length - 1;
     const gx0 = L, gx1 = tx - 170, gy0 = Y + 130, gy1 = Y + 370, max = Math.max(I.target, I.total) * 1.06;
     const px = (k) => gx0 + k / (N - 1) * (gx1 - gx0), py = (v) => gy1 - v / max * (gy1 - gy0);
