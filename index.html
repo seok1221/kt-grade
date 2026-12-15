@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261215045445";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261215045718";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -730,15 +730,15 @@ const store = {
     if (GH) { for (const d of dates) await ghDelete('data/reports/' + d + '.json', d + ' 보고 지움'); return ghIndexUpdate((l) => l.filter((x) => !dates.includes(x.date)), dates.length + '개 기록 지움'); }
     if (db) { for (const d of dates) await db.collection('reports').doc(d).delete(); }
   },
-  async setLock(dates, locked) {   // 고정 · 고정 풀기 (보고 파일과 목록 둘 다)
+  async setLock(dates, locked) {   // 고정 · 고정해제 (보고 파일과 목록 둘 다)
     for (const d of dates) {
       const full = GH ? await ghRead('data/reports/' + d + '.json') : reports.find((x) => x.date === d);
       if (!full) continue;
       const next = Object.assign({}, full, { locked });
-      if (GH) await ghWrite('data/reports/' + d + '.json', next, d + (locked ? ' 고정' : ' 고정 풀기'));
+      if (GH) await ghWrite('data/reports/' + d + '.json', next, d + (locked ? ' 고정' : ' 고정해제'));
       else if (db) await db.collection('reports').doc(d).set(next);
     }
-    if (GH) return ghIndexUpdate((l) => l.map((x) => (dates.includes(x.date) ? Object.assign({}, x, { locked }) : x)), dates.length + '개 ' + (locked ? '고정' : '고정 풀기'));
+    if (GH) return ghIndexUpdate((l) => l.map((x) => (dates.includes(x.date) ? Object.assign({}, x, { locked }) : x)), dates.length + '개 ' + (locked ? '고정' : '고정해제'));
   },
 };
 const shared = () => !!(GH || db);   // 다른 PC와 같이 보는 저장소인지
@@ -805,7 +805,7 @@ async function saveReport(silent) {
   if (!canWrite) { if (!silent) msg('보기 전용이라 저장할 수 없어요. ' + (GH ? '[저장 토큰 넣기]로 토큰을 넣으면 저장돼요.' : ''), true); return false; }
   const date = ymd();
   const old = reports.find((x) => x.date === date);
-  if (old && old.locked) { msg('⚠ ' + dayLabel(date) + ' 보고는 고정돼 있어서 덮어쓸 수 없어요. 기록 표에서 [고정 풀기]를 누른 뒤 저장해 주세요.', true); return false; }
+  if (old && old.locked) { msg('⚠ ' + dayLabel(date) + ' 보고는 고정돼 있어서 덮어쓸 수 없어요. 기록 표에서 [고정해제]를 누른 뒤 저장해 주세요.', true); return false; }
   const rec = { date, name: old ? old.name || '' : '', savedAt: new Date().toLocaleString('ko-KR'), asOf: R.asOf, month: R.month,
     sum: { inetTotal: R.internet.total, inetOpen: R.internet.online.open + R.internet.whole.open, online: R.internet.online.open, whole: R.internet.whole.open,
       muTotal: R.mu.total, muPay: R.mu.ladderExpect ? R.mu.ladderExpect.payW : 0, expectPt: R.point.expectPt, pointPay: R.point.expect ? R.point.expect.pay : 0 },
@@ -842,7 +842,7 @@ const selected = new Set();   // 표에서 고른 기록 날짜
 // 기록의 날짜 · 이름 고치기: 날짜가 바뀌면 새 날짜로 옮기고 예전 것은 지움
 async function editReport(oldDate, newDate, name) {
   let rec = reports.find((x) => x.date === oldDate); if (!rec) return;
-  if (rec.locked) throw new Error('고정된 보고예요. [고정 풀기]를 먼저 눌러 주세요');
+  if (rec.locked) throw new Error('고정된 보고예요. [고정해제]를 먼저 눌러 주세요');
   const tgt = reports.find((x) => x.date === newDate && x.date !== oldDate);
   if (tgt && tgt.locked) throw new Error(dayLabel(newDate) + ' 보고는 고정돼 있어서 그 날짜로 옮길 수 없어요');
   if (!rec.report && shared()) rec = Object.assign({}, rec, await store.get(oldDate));
@@ -1730,14 +1730,14 @@ function renderHistory() {
       (W2 ? '<td class="ck"><input type="checkbox" data-pick="' + esc(x.date) + '"' + (selected.has(x.date) ? ' checked' : '') + ' aria-label="' + esc(x.date) + ' 고르기"></td>' : '') +
       '<td class="l"><b>' + dayLabel(x.date) + '</b>' + (lk ? ' <span class="lkb">고정</span>' : '') + '</td><td class="hn">' + (x.name ? esc(x.name) : '<span class="note">—</span>') + '</td><td>' + esc(x.asOf) + '</td><td>' + f0(x.sum.inetTotal) + '</td><td>' + f0(x.sum.inetOpen) + '</td><td>' + f0(x.sum.muTotal) + '</td><td>' + f0(x.sum.expectPt) + 'P</td>' +
       '<td class="hb"><button type="button" data-view="' + esc(x.date) + '">보기</button>' +
-      (W2 ? '<button type="button" data-lock="' + esc(x.date) + '" data-on="' + (lk ? '0' : '1') + '">' + (lk ? '고정 풀기' : '고정') + '</button>' +
+      (W2 ? '<button type="button" data-lock="' + esc(x.date) + '" data-on="' + (lk ? '0' : '1') + '">' + (lk ? '고정해제' : '고정') + '</button>' +
         (lk ? '' : '<button type="button" data-edit="' + esc(x.date) + '">수정</button><button type="button" class="del" data-del="' + esc(x.date) + '">지우기</button>') : '') + '</td></tr>';
   };
   const n = selected.size;
   const bar = W2 && reports.length ? '<div class="hbar"><label><input type="checkbox" id="pickAll"' + (n && n === reports.length ? ' checked' : '') + '> 전체 고르기</label>' +
     '<span class="note">' + (n ? n + '개 골랐어요' : '여러 개를 골라 한 번에 지우거나 고정할 수 있어요') + '</span>' +
-    '<button type="button" id="bulkLock"' + (n ? '' : ' disabled') + '>고른 것 고정</button><button type="button" id="bulkUnlock"' + (n ? '' : ' disabled') + '>고정 풀기</button>' +
-    '<button type="button" class="del" id="bulkDel"' + (n ? '' : ' disabled') + '>고른 것 지우기</button></div>' : '';
+    '<button type="button" id="bulkLock"' + (n ? '' : ' disabled') + '>고정</button><button type="button" id="bulkUnlock"' + (n ? '' : ' disabled') + '>고정해제</button>' +
+    '<button type="button" class="del" id="bulkDel"' + (n ? '' : ' disabled') + '>지우기</button></div>' : '';
   $('hist').innerHTML = reports.length ? bar + '<table class="htb"><thead><tr>' + (W2 ? '<th></th>' : '') + '<th class="l">보고일</th><th class="l">이름</th><th>데이터 기준</th><th>인터넷 예상</th><th>실개통</th><th>M/U 예상</th><th>매출UP 예상</th><th></th></tr></thead><tbody>' +
     reports.map(row).join('') + '</tbody></table><p class="note" id="edMsg"></p>'
     : '<p class="note">아직 저장한 보고가 없어요. 파일을 넣고 [오늘 보고 저장]을 누르면 그날 날짜로 저장돼요. [이미지로 저장] · [보고 문구 복사]를 눌러도 같이 저장돼요. (건수만 남고 고객 정보는 남기지 않아요)</p>';
@@ -1750,18 +1750,18 @@ $('hist').addEventListener('change', (e) => {
 });
 $('hist').addEventListener('click', async (e) => {
   const lb = e.target.closest('[data-lock]');
-  if (lb) { const on = lb.dataset.on === '1'; try { lb.disabled = true; await lockReports([lb.dataset.lock], on); msg(dayLabel(lb.dataset.lock) + ' 보고를 ' + (on ? '고정했어요. 이제 지우거나 고칠 수 없어요.' : '고정 풀었어요.')); } catch (er) { msg('바꾸지 못했어요: ' + (er.message || er), true); renderHistory(); } return; }
+  if (lb) { const on = lb.dataset.on === '1'; try { lb.disabled = true; await lockReports([lb.dataset.lock], on); msg(dayLabel(lb.dataset.lock) + ' 보고를 ' + (on ? '고정했어요. 이제 지우거나 고칠 수 없어요.' : '고정해제했어요.')); } catch (er) { msg('바꾸지 못했어요: ' + (er.message || er), true); renderHistory(); } return; }
   if (e.target.id === 'bulkLock' || e.target.id === 'bulkUnlock') {
     const on = e.target.id === 'bulkLock', ds = [...selected]; if (!ds.length) return;
-    e.target.disabled = true; msg((on ? '고정' : '고정 푸는') + ' 중… (' + ds.length + '개)');
-    try { await lockReports(ds, on); msg(ds.length + '개 보고를 ' + (on ? '고정했어요.' : '고정 풀었어요.')); } catch (er) { msg('바꾸지 못했어요: ' + (er.message || er), true); renderHistory(); }
+    e.target.disabled = true; msg((on ? '고정' : '고정해제') + ' 중… (' + ds.length + '개)');
+    try { await lockReports(ds, on); msg(ds.length + '개 보고를 ' + (on ? '고정했어요.' : '고정해제했어요.')); } catch (er) { msg('바꾸지 못했어요: ' + (er.message || er), true); renderHistory(); }
     return;
   }
   if (e.target.id === 'bulkDel') {
     const ds = [...selected], lockedN = ds.filter((d) => (reports.find((x) => x.date === d) || {}).locked).length, n2 = ds.length - lockedN;
     if (!n2) { msg('고른 보고가 모두 고정돼 있어서 지울 게 없어요.', true); return; }
     const b2 = e.target;
-    if (b2.dataset.armed !== '1') { b2.dataset.armed = '1'; b2.textContent = n2 + '개 정말 지울까요?' + (lockedN ? ' (고정 ' + lockedN + '개는 빼고)' : ''); setTimeout(() => { if (b2.isConnected) { b2.dataset.armed = ''; b2.textContent = '고른 것 지우기'; } }, 5000); return; }
+    if (b2.dataset.armed !== '1') { b2.dataset.armed = '1'; b2.textContent = n2 + '개 정말 지울까요?' + (lockedN ? ' (고정 ' + lockedN + '개는 빼고)' : ''); setTimeout(() => { if (b2.isConnected) { b2.dataset.armed = ''; b2.textContent = '지우기'; } }, 5000); return; }
     b2.disabled = true; msg('지우는 중… (' + n2 + '개)');
     try { const done = await deleteReports(ds); msg(done + '개 보고를 지웠어요.' + (lockedN ? ' 고정된 ' + lockedN + '개는 그대로 뒀어요.' : '')); } catch (er) { msg('지우지 못했어요: ' + (er.message || er.code || er), true); renderHistory(); }
     return;
