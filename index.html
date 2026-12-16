@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261215061343";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261216023214";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -579,7 +579,7 @@ table.pol .empty{background:#f7f8fa}
       const list = byRecv(month).filter((r) => (r.gaBun === null ? !dead(r) : r.gaBun) && !/해지/.test(r.status));
       if (!list.length) return opts.saved && opts.saved[month] && opts.saved[month].winter ? Object.assign({ fromSaved: true }, opts.saved[month].winter) : null;
       const internet = count(list, isInternet), g1 = count(list, (r) => isInternet(r) && is1G(r));
-      const tv = count(list, isTv), allG = count(list, (r) => (isTv(r) && isAllG(r)) || isTvUpsell(r));
+      const tv = count(list, isTv), allG = count(list, (r) => isTv(r) && isAllG(r));   // TV 업셀링(KT_티_업셀링/전환)은 안 넣음 (2026-12-16 사용자 기준: 11월 모든G 1089)
       return { internet, g1, tv, allg: allG };
     };
     const wm = W.months.map((m) => ({ month: m, v: winterMonth(m) }));
