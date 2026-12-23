@@ -7,11 +7,12 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223064757";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223065300";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
 <title>KT 그레이드 달성률</title>
+<meta name="claude:search" content="KT 그레이드 달성률 보고 앱이에요. 유선 · 무선 가설 엑셀을 넣으면 인터넷 · TV · M/U 실개통과 개통예상, 매출UP Point, 동절기 지표를 카드와 누적 그래프로 보여 줘요. 날짜별 보고를 저장하고 어제와 비교하며 이미지 · 문구로 공유해요. 실적 대시보드, 영업 보고서.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
@@ -302,7 +303,7 @@ table.pol .empty{background:#f7f8fa}
     // 유선은 이 상부점만 셈 (사용자 확인 2026-12-11: 도매 · 온라인 두 개만, 취소 제외)
     uppers: ['1.유KT-우리(도매)(동판O)', '1.유KT-우리(온라인)(월☆통15)'],
     winter: { months: ['2026-11', '2026-12'],
-      internet: [2200, 2100], g1: [0.18, 0.145], tv: [1750, 1650], allg: [0.55, 0.52] },
+      internet: [2100, 1850], g1: [0.145, 0.10], tv: [1600, 1450], allg: [0.35, 0.30] },   // 2026-12-23 사용자 수정: [목표, 최소]
   };
 
   function merge(base, over) {
@@ -1042,7 +1043,7 @@ function rateNote(X) {
 }
 function fixSaved(r) {
   if (!r || !r.internet) return r;
-  if (r.winter) r.winter = C.winterSummary(r.winter);
+  if (r.winter) { const W = C.settingsOf(state.settings).winter; r.winter = C.winterSummary(Object.assign(r.winter, { goals: Object.assign({}, r.winter.goals, { internet: W.internet, g1: W.g1, tv: W.tv, allg: W.allg }) })); }   // 동절기 목표는 지금 설정으로
   try { C.derive(r, state.settings); } catch (e) {}
   return r;
 }
