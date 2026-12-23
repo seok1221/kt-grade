@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261217085958";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223064757";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -224,6 +224,7 @@ table.pol .empty{background:#f7f8fa}
     <div>
       <h1>KT 그레이드 달성률</h1>
       <p class="sub" id="period">유선 가설 · 무선 가설 엑셀 2개를 넣으면 보고서가 바로 만들어져요.</p>
+      <p class="sub" id="rateNote"></p>
     </div>
     <div class="btns">
       <button class="main" id="saveBtn" disabled>오늘 보고 저장</button>
@@ -289,7 +290,8 @@ table.pol .empty{background:#f7f8fa}
     pointTarget: 4000,         // 매출UP 정책 Point 목표
     muTarget: 700,             // M/U 목표 구간 (건)
     workdaysLeft: null,        // 남은 영업일수 (비우면 기준일 다음 날 ~ 말일 평일 수)
-    rates: { internet: 0.75, tv: 0.75, mu: 0.5, upsell: 0.5 },   // 가설 · 대기 → 개통 예상 비율
+    rates: { internet: 0.75, tv: 0.75, mu: 0.5, upsell: 0.5 },   // 가설 · 대기 → 개통 예상 비율 (월초 값)
+    decay: { step: 0.05, min: 0.2 },   // 그달 영업일이 하루 지날 때마다 개통율 −5%p, 최소 20% (월초에 다시 처음 값)
     point: { tvMain: 2, tvExtra: 1, mu: 2, step: 500, max: 12000 },
     allg: {                   // TV 모든G UP Point 정책
       pts: { main: 1, extra: 0.5, upMain: 0.5, upExtra: 0.2 },
@@ -440,35 +442,19 @@ table.pol .empty{background:#f7f8fa}
     if (!pick('wireless-open', M).length) mOpen = mRecvAll.filter((r) => done(r) && monthOf(r.open) === M);
 
     const have = { wiredOpen: wOpen.length > 0, wiredRecv: wRecv.length > 0, wirelessOpen: mOpen.length > 0, wirelessRecv: mRecvAll.length > 0 };
-    const R = S.rates;
-
+    // 개통율은 아래 derive()에서 곱해요 (영업일이 지날수록 줄어드는 비율 — rateDecay)
     // 가설 = 유선 가설 파일에서 상부점 두 개(도매 · 온라인) · 개통상태 '접수완료'인 건만 (사용자 확인 2026-12-14: 온라인 43 · 도매 137)
     // (12-11에 '개통 파일 뒤 개통 건 · 철회중'도 더했던 규칙은 사용자가 바꿈 → 뺌)
     const cutW = (pick('wired-open', M)[0] || {}).to || '9999-12-31';   // TV 모든G 정책: 개통 파일을 따로 넣었을 때만 그 뒤 개통을 대기로
     const waitW = (r) => waiting(r);
 
-    // 1) 인터넷 목표
+    // 1) 인터넷 목표 (건수만 — 예상 · 목표 · 남은 건은 derive)
     const inet = {};
     for (const ch of ['online', 'whole']) {
-      const open = count(wOpen, (r) => isInternet(r) && done(r) && channel(r) === ch);
-      const wait = count(wRecv, (r) => isInternet(r) && waitW(r) && channel(r) === ch);
-      inet[ch] = { open, wait, expect: floor(wait * R.internet), total: open + floor(wait * R.internet) };
+      inet[ch] = { open: count(wOpen, (r) => isInternet(r) && done(r) && channel(r) === ch), wait: count(wRecv, (r) => isInternet(r) && waitW(r) && channel(r) === ch) };
     }
-    const inetTotal = inet.online.total + inet.whole.total;
-    const inetNeed = Math.max(0, S.internetTarget - inetTotal);
     const hybrid = { open: count(wOpen, (r) => isHybridInternet(r) && done(r)), wait: count(wRecv, (r) => isHybridInternet(r) && waitW(r)) };
-    hybrid.expect = floor(hybrid.wait * R.upsell); hybrid.total = hybrid.open + hybrid.expect;
-    const onlineNeed = Math.max(0, S.onlineTarget - inet.online.total);
-    const wholeTarget = S.wholeTarget === null || S.wholeTarget === undefined || S.wholeTarget === '' ? Math.max(0, S.internetTarget - S.onlineTarget) : Number(S.wholeTarget);
-    const wholeNeed = Math.max(0, wholeTarget - inet.whole.total);
-    const internet = {
-      ...inet, total: inetTotal, target: S.internetTarget, need: inetNeed,
-      needOpen: R.internet ? Math.floor(inetNeed / R.internet) : inetNeed,
-      perDay: workdays ? Math.floor(inetNeed / workdays) : inetNeed,
-      online: Object.assign(inet.online, { target: S.onlineTarget, need: onlineNeed, perDay: workdays ? Math.floor(onlineNeed / workdays) : onlineNeed }),
-      whole: Object.assign(inet.whole, { target: wholeTarget, need: wholeNeed, perDay: workdays ? Math.floor(wholeNeed / workdays) : wholeNeed }),
-      hybrid, rate: R.internet,
-    };
+    const internet = { ...inet, hybrid };
 
     // 개통 현황 (온라인 · 도매별 인터넷 · 메인TV · 추가단말 · 번들율)
     const board = (list, f) => {
@@ -491,61 +477,19 @@ table.pol .empty{background:#f7f8fa}
     const muOpen = count(mOpen, (r) => done(r) && ours(r) && !isClaim(r));
     // 대기 = 유심가설 파일에서 개통완료 · 취소완료 · 반품완료를 뺀 나머지 전부 (사용자 확인 2026-12-11: 302건 — 상부점 · 해지 구분 없이)
     const muWait = count(mRecvAll, (r) => !/개통완료|취소|반품완료/.test(r.status) && !isClaim(r));
-    const muExpect = floor(muWait * R.mu);
-    const muTotal = muOpen + muExpect;
-    const muShare = inetTotal ? muTotal / inetTotal : 0;
-    const muNeed = Math.max(0, S.muTarget - muTotal);
-    const muPay = (n) => (n < S.mu.min ? 0 : S.mu.base + Math.floor((Math.min(n, S.mu.max) - S.mu.min) / S.mu.step) * S.mu.inc);
-    let weight = 100;
-    for (const [p, w] of S.mu.weights) if (muShare * 100 >= p) weight = w;
-    const mu = { open: muOpen, wait: muWait, expect: muExpect, total: muTotal, rate: R.mu, target: S.muTarget, need: muNeed,
-      needWait: R.mu ? Math.floor(muNeed / R.mu) : muNeed, perDay: workdays ? Math.floor((R.mu ? muNeed / R.mu : muNeed) / workdays) : 0,
-      share: muShare, weight, pay: muPay(muTotal), payWeighted: Math.round(muPay(muTotal) * weight / 100), payTarget: muPay(S.muTarget),
-      nextStep: muTotal < S.mu.min ? S.mu.min : (muTotal >= S.mu.max ? null : S.mu.min + (Math.floor((muTotal - S.mu.min) / S.mu.step) + 1) * S.mu.step) };
-    // M/U 그레이드 구간 (사용자 정책표 2026-12-11): 100건부터 1,000만원, 50건마다 500만원씩, 2,500건 이상 25,000만원 (VAT 포함)
-    // 가중치 = 인터넷 대비 M/U 비중 20% 105% · 25% 108% · 30% 110% · 35% 113% · 40% 115%
-    const muLadder = (n, inetN) => {
-      const M2 = S.mu, tier = n < M2.min ? 0 : Math.min(M2.max, M2.min + Math.floor((n - M2.min) / M2.step) * M2.step);
-      const next = n >= M2.max ? null : (n < M2.min ? M2.min : tier + M2.step);
-      const share = inetN ? n / inetN : 0;
-      let w = 100; for (const [pp, ww] of M2.weights) if (share * 100 >= pp) w = ww;
-      const nw = M2.weights.find(([pp]) => share * 100 < pp) || null;   // 다음 가중치
-      return { n, tier, pay: muPay(n), next, nextPay: next === null ? null : muPay(next), gap: next === null ? 0 : next - n,
-        share, weight: w, payW: Math.round(muPay(n) * w / 100),
-        nextWeight: nw ? { pct: nw[0], weight: nw[1], need: Math.max(1, Math.ceil(nw[0] / 100 * inetN - n)) } : null };
-    };
-    mu.ladderExpect = muLadder(muTotal, inetTotal);
-    mu.ladderOpen = muLadder(muOpen, inet.online.open + inet.whole.open);
+    const mu = { open: muOpen, wait: muWait };
 
     // 3) 매출UP Point (TV 기본 2P · 추가 1P · M/U 2P)
     const P = S.point;
-    const tvMainOpen = status.open.total.main, tvExtraOpen = status.open.total.extra;
-    const tvMainWait = status.wait.total.main, tvExtraWait = status.wait.total.extra;
-    const rows = [
-      { key: 'tvMain', label: '기본단말', pt: P.tvMain, open: tvMainOpen, wait: tvMainWait, rate: R.tv },
-      { key: 'tvExtra', label: '추가단말', pt: P.tvExtra, open: tvExtraOpen, wait: tvExtraWait, rate: R.tv },
-      { key: 'mu', label: 'M/U', pt: P.mu, open: muOpen, wait: muWait, rate: R.mu },
-    ].map((x) => Object.assign(x, { expect: floor(x.wait * x.rate) }, { total: x.open + floor(x.wait * x.rate) }));
-    const openPt = rows.reduce((s, x) => s + x.open * x.pt, 0);
-    const expectPt = rows.reduce((s, x) => s + x.total * x.pt, 0);
-    const tierOf = (pt) => (pt < P.step ? 0 : Math.min(P.max, Math.floor(pt / P.step) * P.step));
-    // 구간 = 500P 단위(최대 12,000P), 지급금액(VAT 포함) = 구간 Point와 같은 숫자의 만원 (사용자 정책표 2026-12-11)
-    // 다음 구간까지 모자란 Point를 건수로: TV 기본 · M/U는 2P라 반올림 올림 ÷ 2, 추가단말은 1P라 그대로
-    const ladder = (pt) => {
-      const tier = tierOf(pt), next = pt >= P.max ? null : (pt < P.step ? P.step : tier + P.step);
-      const gap = next === null ? 0 : next - pt;
-      return { pt, tier, pay: tier, next, nextPay: next, gap, by2P: Math.ceil(gap / 2), by1P: gap };
-    };
-    const tvPt = (k) => rows[0][k] * rows[0].pt + rows[1][k] * rows[1].pt, muPt = (k) => rows[2][k] * rows[2].pt;
-    const point = { rows, openPt, expectPt, target: S.pointTarget, need: Math.max(0, S.pointTarget - expectPt),
-      tierOpen: tierOf(openPt), tierExpect: tierOf(expectPt), nextTier: expectPt >= P.max ? null : tierOf(expectPt) + P.step,
-      open: ladder(openPt), expect: ladder(expectPt), step: P.step, max: P.max,
-      tv: { open: tvPt('open'), expect: tvPt('total') }, mu: { open: muPt('open'), expect: muPt('total') } };
+    const point = { rows: [
+      { key: 'tvMain', label: '기본단말', pt: P.tvMain, open: status.open.total.main, wait: status.wait.total.main },
+      { key: 'tvExtra', label: '추가단말', pt: P.tvExtra, open: status.open.total.extra, wait: status.wait.total.extra },
+      { key: 'mu', label: 'M/U', pt: P.mu, open: muOpen, wait: muWait },
+    ] };
 
     // 4) TV 모든G UP Point — 접수 달마다 (그달 접수 · 다음 달 말까지 개통), 단독 제외
     //    그달 접수 파일이 없으면 저장해 둔 건수(opts.saved[달].allg)로
-    const A = S.allg;
-    const part = (open, wait, rate) => { const expect = floor(wait * rate); return { open, wait, expect, total: open + expect }; };
+    const part = (open, wait) => ({ open, wait });
     const allgFor = (month) => {
       const list = byRecv(month).filter((r) => !/^단독/.test(r.set));
       let g, fromSaved = false;
@@ -555,18 +499,15 @@ table.pol .empty{background:#f7f8fa}
         // 개통 = 개통 파일 마지막 날까지 개통완료, 대기 = 접수완료 + 그 뒤 개통된 건 (사용자 확인 2026-12-11: 12월 접수 기본 개통 152 · 대기 122)
         const openA = (r) => done(r) && !(r.open > cutW), waitA = (r) => waiting(r) || (done(r) && r.open > cutW);
         const cnt = (l, extra) => { const sel = l.filter((r) => isExtra(r) === extra); return [count(sel, openA), count(sel, waitA)]; };
-        g = { main: part(...cnt(tv, false), R.tv), extra: part(...cnt(tv, true), R.tv), upMain: part(...cnt(up, false), R.upsell), upExtra: part(...cnt(up, true), R.upsell) };
+        g = { main: part(...cnt(tv, false)), extra: part(...cnt(tv, true)), upMain: part(...cnt(up, false)), upExtra: part(...cnt(up, true)) };
       } else {
         const v = opts.saved && opts.saved[month] && opts.saved[month].allg;
         if (!v) return null;
         fromSaved = true;
         const n = (k) => Number(v[k]) || 0;
-        g = { main: part(n('main'), n('mainWait'), R.tv), extra: part(n('extra'), n('extraWait'), R.tv), upMain: part(n('upMain'), n('upMainWait'), R.upsell), upExtra: part(n('upExtra'), n('upExtraWait'), R.upsell) };
+        g = { main: part(n('main'), n('mainWait')), extra: part(n('extra'), n('extraWait')), upMain: part(n('upMain'), n('upMainWait')), upExtra: part(n('upExtra'), n('upExtraWait')) };
       }
-      const sum = (k) => Object.keys(g).reduce((s, x) => s + g[x][k] * A.pts[x], 0);
-      const openPt = Math.round(sum('open') * 10) / 10, expectPt = Math.round(sum('total') * 10) / 10;
-      let won = 0; for (const [p, w] of A.tiers) if (expectPt >= p) won = w;
-      return { month, until: addMonths(month, 1), fromSaved, ...g, openPt, expectPt, perPoint: won, pay: Math.round(expectPt * won) };
+      return { month, until: addMonths(month, 1), fromSaved, ...g };
     };
     const allg = [addMonths(M, -1), M].map(allgFor).filter(Boolean);
 
@@ -604,7 +545,98 @@ table.pol .empty{background:#f7f8fa}
       // 그래프를 어디까지 그릴지: 기준일(어제)과 실제 개통이 있는 마지막 날 중 늦은 날 (오늘 개통된 건도 실개통에 들어가니까)
       daily.until = [asOf].concat(Object.keys(daily.inet), Object.keys(daily.mu)).sort().pop();
     }
-    return { month: M, asOf, workdays, monthDays, pace, daily, files: info.map(({ recs, ...f }) => f), have, internet, status, mu, point, allg, winter };
+    return derive({ month: M, asOf, workdays, monthDays, pace, daily, files: info.map(({ recs, ...f }) => f), have, internet, status, mu, point, allg, winter }, S);
+  }
+
+  // 개통율 감소 (사용자 기준 2026-12-23): 월말로 갈수록 가설이 그달 안에 개통될 가능성이 줄어서
+  // 그달 첫 영업일 = 설정 개통율 그대로, 영업일이 하루 지날 때마다 −5%p, 최소 20%. 다음 달 1일에 다시 처음 값.
+  // 지난 영업일 = 1일 ~ 기준일(asOf, 보통 어제)의 영업일 수 − 1. 설정 값이 이미 최소보다 낮으면 그대로.
+  function rateDecay(settingsIn, asOf) {
+    const S = settingsOf(settingsIn), D = S.decay || {};
+    const step = Number(D.step) || 0, min = Number(D.min) || 0;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(asOf || '') ? asOf : '';
+    const upTo = day ? workdaysIn(day.slice(0, 7)) - workdaysAfter(day) : 0;   // 1일 ~ 기준일 영업일 수
+    const elapsed = Math.max(0, upTo - 1);
+    const base = {}, eff = {};
+    for (const k of Object.keys(S.rates)) {
+      const b = Number(S.rates[k]) || 0; base[k] = b;
+      eff[k] = b <= min ? b : Math.max(min, Math.round((b - step * elapsed) * 1000) / 1000);
+    }
+    return { base, eff, elapsed, day: upTo, step, min };
+  }
+
+  // 건수(개통 · 대기)에서 개통예상 · 남은 건 · 구간 · 지급을 계산해요. compute가 마지막에 부르고,
+  // 저장해 둔 예전 보고도 이걸로 다시 계산해요 (기준일에 맞는 개통율로 — 건수는 그대로).
+  function derive(R, settingsIn) {
+    // 기준일이 보고 달을 넘었으면(지난달 보고를 이번 달에 만든 경우) 그달 말일 기준 = 최소 개통율
+    const lastOf = (m) => m + '-' + pad(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate());
+    const day = R.month && R.asOf && R.asOf.slice(0, 7) > R.month ? lastOf(R.month) : R.asOf;
+    const S = settingsOf(settingsIn), RD = rateDecay(S, day), K = RD.eff, workdays = R.workdays;
+    const per = (n) => (workdays ? Math.floor(n / workdays) : n);
+    // 1) 인터넷
+    const I = R.internet;
+    for (const ch of ['online', 'whole']) { const c = I[ch]; c.expect = floor(c.wait * K.internet); c.total = c.open + c.expect; }
+    const inetTotal = I.online.total + I.whole.total;
+    const inetNeed = Math.max(0, S.internetTarget - inetTotal);
+    const wholeTarget = S.wholeTarget === null || S.wholeTarget === undefined || S.wholeTarget === '' ? Math.max(0, S.internetTarget - S.onlineTarget) : Number(S.wholeTarget);
+    const onlineNeed = Math.max(0, S.onlineTarget - I.online.total), wholeNeed = Math.max(0, wholeTarget - I.whole.total);
+    Object.assign(I.online, { target: S.onlineTarget, need: onlineNeed, perDay: per(onlineNeed) });
+    Object.assign(I.whole, { target: wholeTarget, need: wholeNeed, perDay: per(wholeNeed) });
+    Object.assign(I, { total: inetTotal, target: S.internetTarget, need: inetNeed, needOpen: K.internet ? Math.floor(inetNeed / K.internet) : inetNeed, perDay: per(inetNeed), rate: K.internet });
+    if (I.hybrid) { I.hybrid.expect = floor(I.hybrid.wait * K.upsell); I.hybrid.total = I.hybrid.open + I.hybrid.expect; }
+
+    // 2) M/U 그레이드 구간 (사용자 정책표 2026-12-11): 100건부터 1,000만원, 50건마다 500만원씩, 2,500건 이상 25,000만원 (VAT 포함)
+    // 가중치 = 인터넷 대비 M/U 비중 20% 105% · 25% 108% · 30% 110% · 35% 113% · 40% 115%
+    const M2 = S.mu, Mu = R.mu;
+    const muPay = (n) => (n < M2.min ? 0 : M2.base + Math.floor((Math.min(n, M2.max) - M2.min) / M2.step) * M2.inc);
+    const muLadder = (n, inetN) => {
+      const tier = n < M2.min ? 0 : Math.min(M2.max, M2.min + Math.floor((n - M2.min) / M2.step) * M2.step);
+      const next = n >= M2.max ? null : (n < M2.min ? M2.min : tier + M2.step);
+      const share = inetN ? n / inetN : 0;
+      let w = 100; for (const [pp, ww] of M2.weights) if (share * 100 >= pp) w = ww;
+      const nw = M2.weights.find(([pp]) => share * 100 < pp) || null;   // 다음 가중치
+      return { n, tier, pay: muPay(n), next, nextPay: next === null ? null : muPay(next), gap: next === null ? 0 : next - n,
+        share, weight: w, payW: Math.round(muPay(n) * w / 100),
+        nextWeight: nw ? { pct: nw[0], weight: nw[1], need: Math.max(1, Math.ceil(nw[0] / 100 * inetN - n)) } : null };
+    };
+    const muExpect = floor(Mu.wait * K.mu), muTotal = Mu.open + muExpect;
+    const muShare = inetTotal ? muTotal / inetTotal : 0, muNeed = Math.max(0, S.muTarget - muTotal);
+    let weight = 100; for (const [p, w] of M2.weights) if (muShare * 100 >= p) weight = w;
+    Object.assign(Mu, { expect: muExpect, total: muTotal, rate: K.mu, target: S.muTarget, need: muNeed,
+      needWait: K.mu ? Math.floor(muNeed / K.mu) : muNeed, perDay: workdays ? Math.floor((K.mu ? muNeed / K.mu : muNeed) / workdays) : 0,
+      share: muShare, weight, pay: muPay(muTotal), payWeighted: Math.round(muPay(muTotal) * weight / 100), payTarget: muPay(S.muTarget),
+      nextStep: muTotal < M2.min ? M2.min : (muTotal >= M2.max ? null : M2.min + (Math.floor((muTotal - M2.min) / M2.step) + 1) * M2.step),
+      ladderExpect: muLadder(muTotal, inetTotal), ladderOpen: muLadder(Mu.open, I.online.open + I.whole.open) });
+
+    // 3) 매출UP Point — TV는 TV 개통율, M/U는 M/U 개통율
+    const P = S.point, pt = R.point;
+    for (const x of pt.rows) { x.rate = x.key === 'mu' ? K.mu : K.tv; x.expect = floor(x.wait * x.rate); x.total = x.open + x.expect; }
+    const openPt = pt.rows.reduce((s, x) => s + x.open * x.pt, 0), expectPt = pt.rows.reduce((s, x) => s + x.total * x.pt, 0);
+    const tierOf = (v) => (v < P.step ? 0 : Math.min(P.max, Math.floor(v / P.step) * P.step));
+    // 구간 = 500P 단위(최대 12,000P), 지급금액(VAT 포함) = 구간 Point와 같은 숫자의 만원 (사용자 정책표 2026-12-11)
+    // 다음 구간까지 모자란 Point를 건수로: TV 기본 · M/U는 2P라 반올림 올림 ÷ 2, 추가단말은 1P라 그대로
+    const ladder = (v) => {
+      const tier = tierOf(v), next = v >= P.max ? null : (v < P.step ? P.step : tier + P.step);
+      const gap = next === null ? 0 : next - v;
+      return { pt: v, tier, pay: tier, next, nextPay: next, gap, by2P: Math.ceil(gap / 2), by1P: gap };
+    };
+    const rowPt = (keys, k) => pt.rows.filter((x) => keys.includes(x.key)).reduce((s, x) => s + x[k] * x.pt, 0);
+    Object.assign(pt, { openPt, expectPt, target: S.pointTarget, need: Math.max(0, S.pointTarget - expectPt),
+      tierOpen: tierOf(openPt), tierExpect: tierOf(expectPt), nextTier: expectPt >= P.max ? null : tierOf(expectPt) + P.step,
+      open: ladder(openPt), expect: ladder(expectPt), step: P.step, max: P.max,
+      tv: { open: rowPt(['tvMain', 'tvExtra'], 'open'), expect: rowPt(['tvMain', 'tvExtra'], 'total') }, mu: { open: rowPt(['mu'], 'open'), expect: rowPt(['mu'], 'total') } });
+
+    // 4) TV 모든G UP Point — 기본 · 추가는 TV 개통율, 업셀링은 업셀링 개통율
+    const A = S.allg;
+    for (const g of R.allg || []) {
+      for (const k of ['main', 'extra', 'upMain', 'upExtra']) { const x = g[k]; if (!x) continue; x.expect = floor(x.wait * (/^up/.test(k) ? K.upsell : K.tv)); x.total = x.open + x.expect; }
+      const sum = (k) => ['main', 'extra', 'upMain', 'upExtra'].reduce((s, x) => s + (g[x] ? g[x][k] * A.pts[x] : 0), 0);
+      g.openPt = Math.round(sum('open') * 10) / 10; g.expectPt = Math.round(sum('total') * 10) / 10;
+      let won = 0; for (const [p, w] of A.tiers) if (g.expectPt >= p) won = w;
+      g.perPoint = won; g.pay = Math.round(g.expectPt * won);
+    }
+    R.rates = RD;
+    return R;
   }
 
   // 동절기 합산 · 평균 · 지급 (사용자 기준 2026-12-17): 목표는 '월 건수'라서 두 달(11월 · 12월) 건수를 더해 ÷ 2 한 **평균**이
@@ -637,7 +669,7 @@ table.pol .empty{background:#f7f8fa}
       muTotal: r.mu.total, openPt: r.point.openPt, expectPt: r.point.expectPt, allg, winter };
   }
 
-  return { DEFAULTS, settingsOf, toRecords, classify, compute, snapshot, winterSummary, workdaysAfter, workdaysIn, dateStr, monthLabel, addMonths, KIND_LABEL };
+  return { DEFAULTS, settingsOf, toRecords, classify, compute, derive, rateDecay, snapshot, winterSummary, workdaysAfter, workdaysIn, dateStr, monthLabel, addMonths, KIND_LABEL };
 }));
 </script>
 <script>
@@ -647,7 +679,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f0 = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
 const f1 = (n) => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('ko-KR');
-const pct = (x) => (Math.floor((Number(x) || 0) * 1000) / 10) + '%';
+const pct = (x) => (Math.floor((Number(x) || 0) * 1000 + 1e-6) / 10) + '%';
 const md = (d) => (d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '');
 const won = (man) => (man >= 10000 ? f1(man / 10000) + '억' : f0(man) + '만') + '원';
 const delta = (now, prev) => {
@@ -1000,12 +1032,26 @@ for (const el of [document.body]) {
 // ───── 보고서 ─────
 let R = null;
 // ───── 어제(바로 전에 저장한 보고) 대비 — 같은 달 안에서 오늘 날짜 전의 가장 최근 저장 보고와 비교 (사용자 요청 2026-12-14) ─────
+// 저장해 둔 보고 다시 계산: 동절기는 두 달 평균, 개통예상은 그 보고 기준일의 개통율(영업일마다 −5%p · 최소 20%)로 — 건수는 그대로
+// 개통율 안내: 월초 값 → 오늘 값 (영업일마다 줄어듦)
+function rateNote(X) {
+  const D = X && X.rates; if (!D) return '';
+  const f = (k) => (D.base[k] === D.eff[k] ? pct(D.eff[k]) : pct(D.base[k]) + '→' + pct(D.eff[k]));
+  return '가설 개통율 인터넷 ' + f('internet') + ' · TV ' + f('tv') + ' · M/U ' + f('mu') + ' · 업셀링 ' + f('upsell') +
+    (D.step ? ' (이번 달 영업일 ' + D.elapsed + '일 지남 · 하루 −' + Math.round(D.step * 100) + '%p · 최소 ' + pct(D.min) + ', 다음 달 1일에 처음 값)' : '');
+}
+function fixSaved(r) {
+  if (!r || !r.internet) return r;
+  if (r.winter) r.winter = C.winterSummary(r.winter);
+  try { C.derive(r, state.settings); } catch (e) {}
+  return r;
+}
 function baseFor(key, month) { return reports.filter((x) => x.date < key && x.month === month).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null; }
 let baseLoading = '';
 function getBase() {
   if (!R) return null;
   const b = baseFor(VIEW ? VIEW.date : ymd(), R.month); if (!b) return null;
-  if (b.report) return b;
+  if (b.report) { fixSaved(b.report); return b; }
   if (baseLoading !== b.date && shared()) { baseLoading = b.date; store.get(b.date).then((full) => { if (full && full.report) { Object.assign(b, full); render(); } }).catch(() => {}); }
   return 'loading';
 }
@@ -1225,12 +1271,12 @@ function render() {
     el.title = f.map((x) => x.name + ' (' + x.from + '~' + x.to + ')').join('\n');
   }
   if (!files.length && !VIEW) { $('empty').hidden = false; $('out').hidden = true; ['saveBtn', 'imgBtn', 'copyBtn'].forEach((b) => ($(b).disabled = true)); return; }
-  R = VIEW ? VIEW.report : C.compute(files, state.settings, { saved: state.saved });
-  if (R && R.winter) R.winter = C.winterSummary(R.winter);   // 예전에 저장한 보고도 두 달 평균 기준으로
+  R = VIEW ? fixSaved(VIEW.report) : C.compute(files, state.settings, { saved: state.saved });
   const BASE = getBase(), p = BASE && BASE !== 'loading' ? C.snapshot(BASE.report) : null;
   const I = R.internet, M = R.mu, P = R.point, W = R.winter;
   const d = (now, k) => (p && p[k] !== undefined ? '직전 ' + delta(now, p[k]) : '');
   $('period').textContent = R.month + '-01 ~ ' + R.asOf + ' · 남은 영업일 ' + R.workdays + '일' + (p ? ' · ' + dayLabel(BASE.date) + ' 보고 대비' : '');
+  $('rateNote').textContent = rateNote(R);
   const miss = [];
   if (!R.have.wiredRecv && !R.have.wiredOpen) miss.push('유선 가설'); if (!R.have.wirelessRecv && !R.have.wirelessOpen) miss.push('무선 가설');
   // 가설 파일이 지난달 1일부터 들어 있는지 (지난달 접수 · 이번 달 개통 건과 지난달 접수 가설을 놓치지 않게)
@@ -1259,7 +1305,7 @@ function render() {
     const nt = nextTier(a.expectPt);
     h += card({ hue: '#0a9b52', noPace: true, title: 'TV 모든G · ' + C.monthLabel(a.month) + ' 접수', goal: C.monthLabel(a.until) + ' 말까지 개통' + (a.fromSaved ? ' · 적은 건수' : ''), big: f1(a.expectPt), of: 'P 예상',
       value: a.expectPt, target: nt ? nt[0] : a.expectPt, open: a.openPt,
-      stats: [['기본 개통', f0(a.main.open), p && p.allg && p.allg[a.month] ? '직전 ' + delta(a.main.open, p.allg[a.month].main) : ''], ['기본 대기', f0(a.main.wait), '× ' + pct(C.settingsOf(state.settings).rates.tv)], ['1P당', a.perPoint + '만원', '약 ' + won(a.pay)]],
+      stats: [['기본 개통', f0(a.main.open), p && p.allg && p.allg[a.month] ? '직전 ' + delta(a.main.open, p.allg[a.month].main) : ''], ['기본 대기', f0(a.main.wait), '× ' + pct(R.rates ? R.rates.eff.tv : C.settingsOf(state.settings).rates.tv)], ['1P당', a.perPoint + '만원', '약 ' + won(a.pay)]],
       need: nt ? nt[0] + 'P 넘으면 1P당 ' + nt[1] + '만원 → <b>' + f1(nt[0] - a.expectPt) + 'P</b> 더' : '<b>최고 구간</b>', needOk: !nt,
       more: agRows(a) + '<p class="note">막대는 다음 단가 구간까지예요. 신규 기본 1P · 추가 0.5P, 업셀링 기본 0.5P · 추가 0.2P, 단독 제외.</p>' });
   });
@@ -1470,7 +1516,7 @@ function drawReport() {
   x.fillStyle = IC.bg; x.fillRect(0, 0, W, H);
   x.fillStyle = IC.navy; x.fillRect(0, 0, W, 130);
   text('KT 그레이드 달성률', PAD, 66, FONT(800, 38), '#fff');
-  text(R.month + '-01 ~ ' + R.asOf + '  ·  남은 영업일 ' + R.workdays + '일', PAD, 102, FONT(400, 19), '#b9c3d3');
+  text(R.month + '-01 ~ ' + R.asOf + '  ·  남은 영업일 ' + R.workdays + '일' + (R.rates ? '  ·  가설 개통율 인터넷 ' + pct(R.rates.eff.internet) + ' · M/U ' + pct(R.rates.eff.mu) : ''), PAD, 102, FONT(400, 19), '#b9c3d3');
   let lx = PAD; const ly = 172;
   [['인터넷 개통예상 ' + f0(I.total) + '건 (' + rate100(I.total, I.target) + '%) · 실개통 ' + f0(inOpen) + '건 — 목표까지 하루 ', IC.ink], [f0(I.perDay) + '건', IC.bad], [' 더 필요해요', IC.ink]]
     .forEach(([t, c]) => { lx += text(t, lx, ly, FONT(800, 26), c); });
@@ -1693,7 +1739,7 @@ $('copyBtn').addEventListener('click', async () => {
 // ───── 설정 ─────
 const FIELDS = [
   ['목표', [['internetTarget', '인터넷 목표 (건)'], ['pointTarget', '매출UP Point 목표'], ['muTarget', 'M/U 목표 구간 (건)'], ['workdaysLeft', '남은 영업일 (비우면 자동)']]],
-  ['개통율 (가설 · 대기 → 개통예상)', [['rates.internet', '인터넷'], ['rates.tv', 'TV'], ['rates.mu', 'M/U'], ['rates.upsell', '업셀링 · 약정갱신']]],
+  ['개통율 (가설 · 대기 → 개통예상, 월초 값)', [['rates.internet', '인터넷'], ['rates.tv', 'TV'], ['rates.mu', 'M/U'], ['rates.upsell', '업셀링 · 약정갱신'], ['decay.step', '영업일마다 줄이기 (0.05 = 5%p, 0이면 안 줄임)'], ['decay.min', '최저 개통율 (0.2 = 20%)']]],
   ['동절기', [['winter.months', '대상 달 (쉼표로, 예 2026-11,2026-12)'], ['winter.internet', '인터넷 목표,최소'], ['winter.g1', '1G 비중 목표,최소'], ['winter.tv', 'TV 목표,최소'], ['winter.allg', '모든G 비중 목표,최소']]],
 ];
 const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
