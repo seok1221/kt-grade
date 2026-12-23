@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223065300";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223071544";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -292,7 +292,7 @@ table.pol .empty{background:#f7f8fa}
     muTarget: 700,             // M/U 목표 구간 (건)
     workdaysLeft: null,        // 남은 영업일수 (비우면 기준일 다음 날 ~ 말일 평일 수)
     rates: { internet: 0.75, tv: 0.75, mu: 0.5, upsell: 0.5 },   // 가설 · 대기 → 개통 예상 비율 (월초 값)
-    decay: { step: 0.05, min: 0.2 },   // 그달 영업일이 하루 지날 때마다 개통율 −5%p, 최소 20% (월초에 다시 처음 값)
+    decay: { step: 0.05, last: 0.2, wiredMin: 0.4, muMin: 0.2 },   // 말일 20%, 영업일 하루 앞설 때마다 +5%p, 최저 유선 40% · M/U 20% (rateDecay)
     point: { tvMain: 2, tvExtra: 1, mu: 2, step: 500, max: 12000 },
     allg: {                   // TV 모든G UP Point 정책
       pts: { main: 1, extra: 0.5, upMain: 0.5, upExtra: 0.2 },
@@ -549,29 +549,37 @@ table.pol .empty{background:#f7f8fa}
     return derive({ month: M, asOf, workdays, monthDays, pace, daily, files: info.map(({ recs, ...f }) => f), have, internet, status, mu, point, allg, winter }, S);
   }
 
-  // 개통율 감소 (사용자 기준 2026-12-23): 월말로 갈수록 가설이 그달 안에 개통될 가능성이 줄어서
-  // 그달 첫 영업일 = 설정 개통율 그대로, 영업일이 하루 지날 때마다 −5%p, 최소 20%. 다음 달 1일에 다시 처음 값.
-  // 지난 영업일 = 1일 ~ 기준일(asOf, 보통 어제)의 영업일 수 − 1. 설정 값이 이미 최소보다 낮으면 그대로.
-  function rateDecay(settingsIn, asOf) {
+  // 개통율 감소 (사용자 기준 2026-12-23 정정): 말일에서 거꾸로 셈 — 그달 마지막 영업일(보고일) = 20%,
+  // 영업일 하루 앞설 때마다 +5%p (12월: 31일 20% · 한 주 전 24일 40% · 23일 45% …), 설정 개통율(월초 값)보다 높아지지 않음.
+  // 최저: 유선(인터넷 · TV · 업셀링) 40%, M/U 20%. 다음 달이 되면 남은 영업일이 많아져 다시 설정 값.
+  // reportDay = 보고하는 날 (데이터 기준일 asOf 다음 날). 남은 영업일 = 보고일 다음 날 ~ 말일 영업일 수.
+  // step이 0이면 줄이지 않음(설정 값 그대로).
+  const WIRED = ['internet', 'tv', 'upsell'];
+  function rateDecay(settingsIn, reportDay) {
     const S = settingsOf(settingsIn), D = S.decay || {};
-    const step = Number(D.step) || 0, min = Number(D.min) || 0;
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(asOf || '') ? asOf : '';
-    const upTo = day ? workdaysIn(day.slice(0, 7)) - workdaysAfter(day) : 0;   // 1일 ~ 기준일 영업일 수
-    const elapsed = Math.max(0, upTo - 1);
-    const base = {}, eff = {};
+    const step = Number(D.step) || 0, last = Number(D.last) || 0;
+    const wiredMin = Number(D.wiredMin) || 0, muMin = Number(D.muMin) || 0;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(reportDay || '') ? reportDay : '';
+    const left = day ? workdaysAfter(day) : 0;
+    const base = {}, eff = {}, min = {};
     for (const k of Object.keys(S.rates)) {
-      const b = Number(S.rates[k]) || 0; base[k] = b;
-      eff[k] = b <= min ? b : Math.max(min, Math.round((b - step * elapsed) * 1000) / 1000);
+      const b = Number(S.rates[k]) || 0; base[k] = b; min[k] = WIRED.includes(k) ? wiredMin : muMin;
+      eff[k] = !step || !day ? b : Math.min(b, Math.max(min[k], Math.round((last + step * left) * 1000) / 1000));
     }
-    return { base, eff, elapsed, day: upTo, step, min };
+    return { base, eff, day, left, step, last, min };
   }
 
   // 건수(개통 · 대기)에서 개통예상 · 남은 건 · 구간 · 지급을 계산해요. compute가 마지막에 부르고,
   // 저장해 둔 예전 보고도 이걸로 다시 계산해요 (기준일에 맞는 개통율로 — 건수는 그대로).
   function derive(R, settingsIn) {
-    // 기준일이 보고 달을 넘었으면(지난달 보고를 이번 달에 만든 경우) 그달 말일 기준 = 최소 개통율
+    // 보고일 = 데이터 기준일 다음 날. 보고 달을 넘으면(말일 데이터를 다음 달에 보고) 그달 말일 = 최저 개통율
     const lastOf = (m) => m + '-' + pad(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate());
-    const day = R.month && R.asOf && R.asOf.slice(0, 7) > R.month ? lastOf(R.month) : R.asOf;
+    let day = '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(R.asOf || '')) {
+      const t = new Date(Date.UTC(Number(R.asOf.slice(0, 4)), Number(R.asOf.slice(5, 7)) - 1, Number(R.asOf.slice(8, 10)) + 1));
+      day = t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
+      if (R.month && day.slice(0, 7) > R.month) day = lastOf(R.month);
+    }
     const S = settingsOf(settingsIn), RD = rateDecay(S, day), K = RD.eff, workdays = R.workdays;
     const per = (n) => (workdays ? Math.floor(n / workdays) : n);
     // 1) 인터넷
@@ -1039,7 +1047,7 @@ function rateNote(X) {
   const D = X && X.rates; if (!D) return '';
   const f = (k) => (D.base[k] === D.eff[k] ? pct(D.eff[k]) : pct(D.base[k]) + '→' + pct(D.eff[k]));
   return '가설 개통율 인터넷 ' + f('internet') + ' · TV ' + f('tv') + ' · M/U ' + f('mu') + ' · 업셀링 ' + f('upsell') +
-    (D.step ? ' (이번 달 영업일 ' + D.elapsed + '일 지남 · 하루 −' + Math.round(D.step * 100) + '%p · 최소 ' + pct(D.min) + ', 다음 달 1일에 처음 값)' : '');
+    (D.step && D.day ? ' (보고일 ' + D.day.slice(5).replace('-', '/') + ' · 말일까지 영업일 ' + D.left + '일 남음 · 말일 ' + pct(D.last) + '에서 하루 +' + Math.round(D.step * 100) + '%p · 최저 유선 ' + pct(D.min.internet) + ' · M/U ' + pct(D.min.mu) + ')' : '');
 }
 function fixSaved(r) {
   if (!r || !r.internet) return r;
@@ -1740,7 +1748,7 @@ $('copyBtn').addEventListener('click', async () => {
 // ───── 설정 ─────
 const FIELDS = [
   ['목표', [['internetTarget', '인터넷 목표 (건)'], ['pointTarget', '매출UP Point 목표'], ['muTarget', 'M/U 목표 구간 (건)'], ['workdaysLeft', '남은 영업일 (비우면 자동)']]],
-  ['개통율 (가설 · 대기 → 개통예상, 월초 값)', [['rates.internet', '인터넷'], ['rates.tv', 'TV'], ['rates.mu', 'M/U'], ['rates.upsell', '업셀링 · 약정갱신'], ['decay.step', '영업일마다 줄이기 (0.05 = 5%p, 0이면 안 줄임)'], ['decay.min', '최저 개통율 (0.2 = 20%)']]],
+  ['개통율 (가설 · 대기 → 개통예상, 말일로 갈수록 줄어요)', [['rates.internet', '인터넷 (최고)'], ['rates.tv', 'TV (최고)'], ['rates.mu', 'M/U (최고)'], ['rates.upsell', '업셀링 · 약정갱신 (최고)'], ['decay.step', '영업일 하루에 (0.05 = 5%p, 0이면 안 줄임)'], ['decay.last', '말일 개통율 (0.2 = 20%)'], ['decay.wiredMin', '유선 최저 (인터넷 · TV · 업셀링)'], ['decay.muMin', 'M/U 최저']]],
   ['동절기', [['winter.months', '대상 달 (쉼표로, 예 2026-11,2026-12)'], ['winter.internet', '인터넷 목표,최소'], ['winter.g1', '1G 비중 목표,최소'], ['winter.tv', 'TV 목표,최소'], ['winter.allg', '모든G 비중 목표,최소']]],
 ];
 const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
