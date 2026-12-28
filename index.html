@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261228100252";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261228100531";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -493,7 +493,8 @@ table.pol .empty{background:#f7f8fa}
     //    그달 접수 파일이 없으면 저장해 둔 건수(opts.saved[달].allg)로
     const part = (open, wait) => ({ open, wait });
     const allgFor = (month) => {
-      const list = byRecv(month).filter((r) => !/^단독/.test(r.set));
+      // 단독은 빼지만 TV 업셀링/전환은 우리가 접수한 건을 업셀한 것이라 단독이어도 넣음 (사용자 기준 2026-12-28)
+      const list = byRecv(month).filter((r) => !/^단독/.test(r.set) || isTvUpsell(r));
       let g, fromSaved = false;
       if (list.length) {
         const tv = list.filter((r) => isTv(r) && isAllG(r));
