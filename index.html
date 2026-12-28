@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261223071544";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261228100252";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -464,7 +464,8 @@ table.pol .empty{background:#f7f8fa}
         const inn = count(list, (r) => isInternet(r) && f(r) && channel(r) === ch);
         const main = count(list, (r) => isTv(r) && !isExtra(r) && f(r) && channel(r) === ch);
         const extra = count(list, (r) => isTv(r) && isExtra(r) && f(r) && channel(r) === ch);
-        const allG = count(list, (r) => isTv(r) && isAllG(r) && f(r) && channel(r) === ch);
+        // 모든G = KT_TV 모든G + 개통완료된 KT_티_업셀링/전환 모든G (사용자 기준 2026-12-28)
+        const allG = count(list, (r) => (isTv(r) || (isTvUpsell(r) && done(r))) && isAllG(r) && f(r) && channel(r) === ch);
         o[ch] = { internet: inn, main, extra, tv: main + extra, allg: allG, allgRate: main + extra ? allG / (main + extra) : 0, bundle: inn ? main / inn : 0 };
       }
       const t = {}; for (const k of ['internet', 'main', 'extra', 'tv', 'allg']) t[k] = o.online[k] + o.whole[k];
@@ -521,7 +522,8 @@ table.pol .empty{background:#f7f8fa}
       const list = byRecv(month).filter((r) => (r.gaBun === null ? !dead(r) : r.gaBun) && !/해지/.test(r.status));
       if (!list.length) return opts.saved && opts.saved[month] && opts.saved[month].winter ? Object.assign({ fromSaved: true }, opts.saved[month].winter) : null;
       const internet = count(list, isInternet), g1 = count(list, (r) => isInternet(r) && is1G(r));
-      const tv = count(list, isTv), allG = count(list, (r) => isTv(r) && isAllG(r));   // TV 업셀링(KT_티_업셀링/전환)은 안 넣음 (2026-12-16 사용자 기준: 11월 모든G 1089)
+      // 모든G = KT_TV 모든G + 개통완료된 KT_티_업셀링/전환 모든G (사용자 기준 2026-12-28 — 12-16에 뺐던 업셀링을 개통완료만 다시 넣음). TV 건수에는 안 넣음
+      const tv = count(list, isTv), allG = count(list, (r) => (isTv(r) || (isTvUpsell(r) && done(r))) && isAllG(r));
       return { internet, g1, tv, allg: allG };
     };
     const wm = W.months.map((m) => ({ month: m, v: winterMonth(m) }));
