@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 </head>
 <body>
-<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261228100531";
+<script>window.GRADE_GH = {"owner":"seok1221","repo":"kt-grade","dataRepo":"kt-grade-data","branch":"main"}; window.GRADE_BUILD = "20261230062312";
 (function () { try { fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
   if (!v || !v.build || v.build <= window.GRADE_BUILD) return; var u = new URL(location.href); if (u.searchParams.get("v") === v.build) return;
   u.searchParams.set("v", v.build); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} })();</script>
@@ -303,7 +303,7 @@ table.pol .empty{background:#f7f8fa}
     // 유선은 이 상부점만 셈 (사용자 확인 2026-12-11: 도매 · 온라인 두 개만, 취소 제외)
     uppers: ['1.유KT-우리(도매)(동판O)', '1.유KT-우리(온라인)(월☆통15)'],
     winter: { months: ['2026-11', '2026-12'],
-      internet: [2100, 1850], g1: [0.145, 0.10], tv: [1600, 1450], allg: [0.35, 0.30] },   // 2026-12-23 사용자 수정: [목표, 최소]
+      internet: [2200, 1900], g1: [0.07, 0.05], tv: [1750, 1450], allg: [0.20, 0.15] },   // 2026-12-30 사용자 수정: [목표, 최소]
   };
 
   function merge(base, over) {
